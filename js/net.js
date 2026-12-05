@@ -181,7 +181,7 @@ function lobbyRender() {
     <div class="lcol">
       <div class="lcard"><h2>Ton pseudo</h2><div class="lrow"><input id="lName" maxlength="16" placeholder="Pseudo" value="${esc(myName())}"><button class="lbtn primary" id="lNameOk">OK</button></div></div>
       ${pk ? `<div class="lcard inv"><h2>Invitation</h2><p>Table de <b>${esc(pk.names[0])}</b> · ${pk.nb} joueurs</p>${pk.status === 'open' ? `<button class="lbtn primary" data-ljoin="${pk.gid}">Rejoindre</button>` : '<p class="muted">Cette table a déjà commencé.</p>'}</div>` : ''}
-      <div class="lcard"><h2>Mes parties ${myTurns ? `<span class="pill">${myTurns}</span>` : ''}</h2>${mine.length ? mine.map(([g, m]) => gameLine(g, m)).join('') : '<p class="muted">Aucune partie. Crée une table ou rejoins-en une.</p>'}
+      <div class="lcard"><h2>Mes parties ${myTurns ? `<span class="lpill">${myTurns}</span>` : ''}</h2>${mine.length ? mine.map(([g, m]) => gameLine(g, m)).join('') : '<p class="muted">Aucune partie. Crée une table ou rejoins-en une.</p>'}
       <p class="muted small">Les parties sont enregistrées en ligne : tu peux fermer le jeu et revenir jouer ton tour plus tard. Les tours des IA sont joués par l’appareil d’un joueur qui a la partie ouverte.</p></div>
       <div class="lcard"><h2>Créer une table</h2>
         <div class="lrow">${[2, 3, 4].map(n => `<button class="lbtn primary" data-lnew="${n}">${n} joueurs${n === 2 ? ' + Automa' : ''}</button>`).join('')}</div>
