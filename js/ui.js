@@ -277,6 +277,8 @@ function renderBoard() {
       h += `<div class="reg" data-r="${r}" style="left:${px(x0)};top:${py(y0)};width:${(x1 - x0) / S * 100}%;height:${(y1 - y0) / S * 100}%"></div>`;
     }
   }
+  // dominations en direct, dans les 4 coins vides autour du plateau rond
+  h += domCorners();
   // loi
   const lawId = G.law || G.nextLaw;
   if (lawId) h += `<img class="lawc" src="img/c/law_${lawId}.webp" data-zoom="img/c/law_${lawId}.webp" style="left:${px(1397)};top:${py(1532)};${G.law ? '' : 'opacity:.8'}" alt="Loi">`;
@@ -297,6 +299,7 @@ function renderBoard() {
   old.forEach(e => e.remove());
   animateNew(b);
   animateMarkers(b, prevMk);
+  animateDom(b);
 }
 
 const RM = () => FAST() || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -569,6 +572,40 @@ function nextHint(p, f) {
   return '';
 }
 
+
+
+const DOM_CORNER = { INV: 'tl', SCI: 'tr', INS: 'bl', ORF: 'br' };
+function domCorners() {
+  const R = 0.497, M = 0.008, HD = 0.034, RH = 0.03;
+  let h = '';
+  for (const f of FACS) {
+    const c = DOM_CORNER[f], top = c[0] === 't', left = c[1] === 'l';
+    const rows = G.players.map(q => ({ q, ...E.domDetail(q, f) })).filter(x => x.pts > 0).sort((a, b) => b.pts - a.pts || b.spies - a.spies);
+    const yOf = i => top ? M + HD + i * RH : 1 - M - HD - (i + 1) * RH; // haut de la ligne
+    const hx = left ? `left:${M * 100}%` : `right:${M * 100}%`;
+    h += `<div class="domh ${c}" data-dh="${f}" style="${hx};top:${(top ? M : 1 - M - HD) * 100}%;height:${HD * 100}%" title="Domination ${FAC_NAME[f]} (en direct)"><img src="img/i/b_${f}.webp" alt=""><span>Domination</span></div>`;
+    rows.forEach((x, i) => {
+      const y = yOf(i), yIn = top ? y + RH : y; // bord le plus proche du centre
+      const dy = 0.5 - yIn, wmax = R - Math.sqrt(Math.max(0, R * R - dy * dy)) - M; // largeur libre jusqu'à l'arc
+      const n = x.em + x.spies, step = Math.max(0.25, Math.min(0.75, (wmax * 100 - 4 - 2.2) / Math.max(1, n - 1)));
+      let ic = '';
+      for (let j = 0; j < x.em; j++) ic += `<img src="${mimg('em1', x.q.color)}" style="left:${j * step}cqw" alt="">`;
+      for (let j = 0; j < x.spies; j++) ic += `<img class="sp" src="${mimg('spy', x.q.color)}" style="left:${(x.em + j) * step}cqw" alt="">`;
+      h += `<div class="domr ${c}" data-dk="${f}:${x.q.i}" style="${hx};top:${y * 100}%;height:${RH * 100}%;width:${wmax * 100}%" title="${esc(x.q.automa ? 'Automa' : x.q.name)} : force ${x.pts} (${x.em} émissaire${x.em > 1 ? 's' : ''}, ${x.spies} espion${x.spies > 1 ? 's' : ''})"><b style="color:${x.q.color}">${x.pts}</b><span class="stk" style="width:${(n - 1) * step + 2.2}cqw">${ic}</span></div>`;
+    });
+  }
+  return h;
+}
+let prevDom = {};
+function animateDom(b) {
+  const cur = {};
+  b.querySelectorAll('.domr').forEach(el => { cur[el.dataset.dk] = el.style.top; const o = prevDom[el.dataset.dk];
+    if (RM()) return;
+    if (o === undefined) el.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 450 });
+    else if (o !== el.style.top) { const d = (parseFloat(o) - parseFloat(el.style.top)) / 100 * b.offsetHeight; el.animate([{ transform: `translateY(${d}px)`, background: 'rgba(241,212,140,.45)' }, { transform: 'none', background: 'transparent' }], { duration: 700, easing: 'cubic-bezier(.3,.8,.3,1)' }); }
+  });
+  prevDom = cur;
+}
 
 // ---------- fin de manche : zones entourées, une par une ----------
 const DOM_POLY = (() => {

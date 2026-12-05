@@ -855,6 +855,11 @@ class Engine {
     if (G.spies[f]) { spies = this.spiesAt(q, f); pts += spies; if (this.law('INV14') && spies >= 2) pts += Math.floor(spies / 2); }
     return { pts, spies };
   }
+  domDetail(q, f) { // pour l'affichage : émissaires et espions comptés séparément
+    const G = this.G, sps = this.spaces(); let em = 0;
+    for (const k in G.occ) for (const o of G.occ[k]) if (o.p === q.i) { const sp = sps[k]; if (!sp) continue; if ((sp.dual ? o.side : sp.f) === f) em += o.n; }
+    const d = this.domPoints(q, f); return { em, spies: d.spies, pts: d.pts };
+  }
   rank(list) { // list [{p, v, tb}] -> [{p, rank}] ; égalité = même rang, rang suivant non sauté
     const s = list.filter(x => x.v > 0).sort((a, b) => b.v - a.v || (b.tb || 0) - (a.tb || 0));
     const out = []; let rank = 0, prev = null;
