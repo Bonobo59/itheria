@@ -75,7 +75,10 @@ input[type=text]{background:#1b1020;border:1px solid var(--line);color:var(--ink
 #prompt .opt.none{background:rgba(0,0,0,.28);color:#efe3cc;border:1px dashed #cbb48a;box-shadow:none;font-weight:400}
 #prompt .opt.none:hover{background:rgba(0,0,0,.45);border-color:#fff}
 #prompt .opt:disabled{opacity:.5;transform:none}
-#prompt .opt .fdot{box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+#prompt .flogo{width:20px;height:20px;object-fit:contain;vertical-align:middle;margin-right:6px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+#prompt .opt.slotb{padding:4px}
+.slotc{display:block;width:84px;aspect-ratio:162/200;background-size:679.0% auto;border-radius:6px}
+.opt .fdot{box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 #prompt .opt.img{width:auto;min-width:96px;max-width:150px;flex-direction:row;padding:5px 8px;gap:8px;text-align:left}
 #prompt .opt.img img{width:auto;height:64px;max-width:70px;object-fit:contain}
 #prompt .ticker{margin-top:4px;max-height:20px}
@@ -264,6 +267,7 @@ main{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-item
 .maj{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}
 .maj figure{margin:0;text-align:center;font-size:12px;color:var(--mute)}
 .maj img{width:116px;border-radius:6px;cursor:default}
+.ktt{margin-top:8px;font:14px 'Marcellus SC',serif;color:var(--gold2)}
 .kts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .ktc{width:96px;aspect-ratio:280/185;border-radius:6px;background-size:107.1% auto;background-position:50% 18.1%;background-repeat:no-repeat;box-shadow:0 2px 6px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.6);cursor:zoom-in}
 #zinfo{position:fixed;z-index:71;pointer-events:none;display:none;background:#1d1120;border:1px solid var(--gold);border-radius:12px;padding:10px 12px;box-shadow:0 20px 60px rgba(0,0,0,.8);font-size:14px}
