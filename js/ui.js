@@ -110,6 +110,11 @@ function showPrompt() {
   if (q.k === 'contract' && q.o.every(o => G.kpub.includes(o.v))) return showAssetPick(p, q, 'un contrat');
   if (q.k === 'payW') return showPay(p, q);
   if (q.k === 'boost' && stage.style.display === 'block') return showBoost(p, q);
+  if ((q.k === 'spyMove' || q.k === 'moveEnemySpy') && p.i === ME) {
+    setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)} — cliquez un espion qui brille sur le plateau, puis sa zone d\u2019arrivée.</div><div class="opts">${q.opt ? `<button class="opt none" id="oNone">${esc(q.none || 'Ne pas déplacer')}</button>` : ''}</div>`);
+    if (q.opt) $('#oNone').onclick = () => resolve(null);
+    render(); return;
+  }
   let h = `<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)}${q.k === 'spyZone' ? ' Cliquez une zone en surbrillance sur le plateau.' : (q.k === 'spyMove' || q.k === 'moveEnemySpy') ? ' — cliquez un espion qui brille sur le plateau, puis sa zone d\u2019arrivée.' : ''}</div>`;
   if (q.multi) {
     h += `<div class="opts">${q.o.map(optHtml).join('')}</div><div class="opts" style="margin-top:8px"><button class="opt" id="mOk"></button></div>`;
@@ -160,7 +165,8 @@ function showPay(p, q) {
   };
   draw();
 }
-function cardImgId(id) { return id[0] === 'S' ? id + 'a.webp' : id + '.webp'; }
+// invention secrète : face B (retournée) quand son propriétaire a atteint le niveau 2 (influence Scientistes)
+function cardImgId(id, q) { if (id[0] !== 'S') return id + '.webp'; if (!q && G) q = G.players.find(x => x.secret === id || (x.played || []).includes(id)); return id + (q && q.secLv >= 2 ? 'b' : 'a') + '.webp'; }
 
 function showKeep(p, q) {
   setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Main de départ : cliquez 4 cartes à garder dans « Votre main », puis validez.</div>`);
@@ -312,7 +318,7 @@ function renderBoard() {
   const img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + '.webp';
   b.style.backgroundImage = `url(${img})`;
   const sps = E.spaces();
-  let h = '';
+  let h = zoneHL ? `<svg class="zhl" viewBox="0 0 1200 1200">${zoneHL}</svg>` : ''; // zone décomptée : sous les pions
   const myTurn = pending && pending.q.k === 'turn';
   for (const k in sps) {
     const sp = sps[k], [x, y, w, hh] = sp.bb;
@@ -353,13 +359,13 @@ function renderBoard() {
   // pistes
   const hs = G.players.filter(q => !q.automa);
   // un jeton seul est centré sur sa case ; plusieurs jetons sur la même case forment une pile
-  const pile = keyOf => { const m = {}; hs.forEach(q => { const k = keyOf(q); (m[k] = m[k] || []).push(q.i); }); return q => { const a = m[keyOf(q)]; const k = a.indexOf(q.i), n = a.length; return n > 1 ? ((n - 1) / 2 - k) * 17 : 0; }; };
+  const pile = keyOf => { const m = {}; hs.forEach(q => { const k = keyOf(q); (m[k] = m[k] || []).push(q.i); }); return q => { const a = m[keyOf(q)]; const k = a.indexOf(q.i), n = a.length; return n === 2 ? [(k - 0.5) * 30, 0] : n > 1 ? [0, ((n - 1) / 2 - k) * 17] : [0, 0]; }; };
   const pInf = {}; FACS.forEach(f => pInf[f] = pile(q => q.inf[f]));
   const pInc = pile(q => q.inc), pVp = pile(q => q.vp);
   hs.forEach(q => {
-    for (const f of FACS) { const [x, y] = polar(BOARD.infX[f][q.inf[f]], 1062); h += `<div class="tok inf" data-mk="inf:${q.i}:${f}" style="left:${px(x)};top:${py(y + pInf[f](q))};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : influence ${FAC_NAME[f]} ${q.inf[f]}"></div>`; }
-    { const [x, y] = polar(7200 - (2320 + q.inc * 117), 1168); h += `<div class="tok incm" data-mk="inc:${q.i}" data-v="${incomeValue(q.inc)}" data-s="${q.inc}" style="left:${px(x)};top:${py(y + pInc(q))};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : revenu ${incomeValue(q.inc)}"></div>`; }
-    { let xp = (420 + (q.vp - 5) * 118.9) % 7200; if (xp < 0) xp += 7200; const [x, y] = polar(7200 - xp, 1238); h += `<div class="tok vpm" data-mk="vp:${q.i}" data-v="${q.vp}" data-s="${q.vp}" style="left:${px(x)};top:${py(y + pVp(q))};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : ${q.vp} PV"><span>${q.vp}</span></div>`; }
+    for (const f of FACS) { const [x, y] = polar(BOARD.infX[f][q.inf[f]], 1062), [ox, oy] = pInf[f](q); h += `<div class="tok inf" data-mk="inf:${q.i}:${f}" style="left:${px(x + ox)};top:${py(y + oy)};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : influence ${FAC_NAME[f]} ${q.inf[f]}"><span>${q.inf[f]}</span></div>`; }
+    { const [x, y] = polar(7200 - (2320 + q.inc * 117), 1168), [ox, oy] = pInc(q); h += `<div class="tok incm" data-mk="inc:${q.i}" data-v="${incomeValue(q.inc)}" data-s="${q.inc}" style="left:${px(x + ox)};top:${py(y + oy)};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : revenu ${incomeValue(q.inc)}"></div>`; }
+    { let xp = (420 + (q.vp - 5) * 118.9) % 7200; if (xp < 0) xp += 7200; const [x, y] = polar(7200 - xp, 1238), [ox, oy] = pVp(q); h += `<div class="tok vpm" data-mk="vp:${q.i}" data-v="${q.vp}" data-s="${q.vp}" style="left:${px(x + ox)};top:${py(y + oy)};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : ${q.vp} PV"><span>${q.vp}</span></div>`; }
   });
   // zones de l'Assemblée cliquables pour poser un siège
   if (pending && pending.q.k === 'seat') {
@@ -470,6 +476,57 @@ io.onContract = async (p, id) => {
   await c.animate([{ transform: 'none' }, { transform: `translate(${(a.width) * -.1}px,-30px) scale(1.25)`, offset: .25 }, { transform: `translate(${b.left + 20 - a.left}px,${b.top + 10 - a.top}px) scale(${96 / a.width})` }], { duration: 900 * spd(), easing: 'ease-in-out' }).finished;
   c.remove();
 };
+// paiement : l'or (puis l'éther et les robots) part un par un de la réserve du joueur vers la carte
+function flyTo(html, from, to, size) {
+  const d = document.createElement('div'); d.className = 'flyi'; d.innerHTML = html; d.style.left = from[0] + scrollX + 'px'; d.style.top = from[1] + scrollY + 'px'; d.style.width = (size || 36) + 'px';
+  document.body.appendChild(d);
+  const dx = to[0] - from[0], dy = to[1] - from[1];
+  return d.animate([{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.3)', opacity: 1, offset: .2 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.8)`, opacity: .9 }], { duration: 700 * spd(), easing: 'ease-in-out' }).finished.then(() => d.remove());
+}
+io.onPay = async (p, pl) => {
+  if (FAST() || RM()) return;
+  const r = stageRect(), to = [r.x + r.w / 2, r.y + r.w * 0.7];
+  const items = [];
+  for (let i = 0; i < Math.min(pl.g, 12); i++) items.push(['gold', IC.gold]);
+  for (let i = 0; i < Math.min(pl.e, 6); i++) items.push(['ether', IC.ether]);
+  for (let i = 0; i < Math.min(pl.robots, 6); i++) items.push(['robot', IC.robot]);
+  if (!items.length) return;
+  const fl = items.map(([k, ic], i) => new Promise(res => setTimeout(() => {
+    const el = document.querySelector(`#side .pl[data-p="${p.i}"] [data-r="${k}"]`); if (!el) return res();
+    const b = el.getBoundingClientRect(); flyTo(ic, [b.left + b.width / 2, b.top + b.height / 2], to).then(res);
+  }, i * 140 * spd())));
+  await Promise.all(fl);
+};
+io.onMaj = async (m) => {
+  if (FAST()) return;
+  render();
+  const el = document.querySelector(`#majA img[data-maj="${m}"]`);
+  if (el && !RM()) el.animate([{ transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(255,210,74,0)' }, { transform: 'scale(1.25)', boxShadow: '0 0 0 4px #ffd24a, 0 0 24px 8px rgba(255,210,74,.8)', offset: .4 }, { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(255,210,74,0)' }], { duration: 1400 * spd() });
+  await sleep(900 * spd());
+};
+io.onFlip = async (p, id) => {
+  if (FAST() || RM()) return;
+  const im = document.createElement('img'); im.className = 'lawfly'; im.src = `img/c/${id}a.webp`; document.body.appendChild(im);
+  const w = Math.min(320, innerWidth * 0.3);
+  Object.assign(im.style, { width: w + 'px', left: (innerWidth - w) / 2 + 'px', top: '16vh' });
+  await im.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 450 }).finished;
+  await sleep(500);
+  await im.animate([{ transform: 'rotateY(0)' }, { transform: 'rotateY(90deg)' }], { duration: 350, fill: 'forwards' }).finished;
+  im.src = `img/c/${id}b.webp`;
+  await im.animate([{ transform: 'rotateY(90deg)' }, { transform: 'rotateY(0)' }], { duration: 350, fill: 'forwards' }).finished;
+  floatText(innerWidth / 2, innerHeight * 0.14, `${C[id].name} se retourne !`, '#ffe08a');
+  await sleep(1500);
+  await im.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).finished; im.remove(); render();
+};
+io.onSpyMove = async (pi, a, b) => {
+  if (FAST() || RM()) return;
+  const els = [...document.querySelectorAll(`#board img.spy[data-p="${pi}"][data-sz="${a}"]`)], el = els[els.length - 1];
+  if (!el) return;
+  const bx = spyArea()[b].box, [tx, ty] = boardPt(bx[0] + bx[2] / 2, bx[1] + bx[3] / 2), r = el.getBoundingClientRect();
+  const dx = tx - (r.left + r.width / 2), dy = ty - (r.top + r.height / 2);
+  el.style.zIndex = 30;
+  await el.animate([{ transform: 'translate(-50%,-50%)' }, { transform: `translate(calc(-50% + ${dx / 2}px), calc(-50% + ${dy / 2 - 50}px)) scale(1.5)` }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))` }], { duration: 900 * spd(), easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => { });
+};
 io.onPlace = async (p, k) => {
   if (FAST()) return;
   render();
@@ -477,6 +534,7 @@ io.onPlace = async (p, k) => {
   await sleep(1350 * spd());
 };
 function fxOrigin(anim) {
+  if (anim.zone === 'maj') { const el = document.querySelector(`#majA img[data-maj="${anim.m}"]`); if (el) { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; } }
   if (anim.zone === 'dom') { const pts = DOM_POLY[anim.f], b = $('#board').getBoundingClientRect(); return [b.left + pts.reduce((a, q) => a + q[0], 0) / pts.length / 1200 * b.width, b.top + pts.reduce((a, q) => a + q[1], 0) / pts.length / 1200 * b.height]; }
   if (anim.zone === 'reg') { const [x0, y0, x1, y1] = regBox(anim.r), b = $('#board').getBoundingClientRect(); return [b.left + (x0 + x1) / 2400 * b.width, b.top + (y0 + y1) / 2400 * b.height]; }
   if (anim.zone === 'space') { const sp = E.spaces()[anim.space]; if (sp && sp.bb) return boardPt(sp.bb[0] + sp.bb[2] / 2, sp.bb[1] + sp.bb[3] / 2); }
@@ -517,7 +575,7 @@ io.onFx = async (type, p, d, anim) => {
   const o = fxOrigin(anim); anim.i++;
   const halo = document.createElement('div'); halo.className = 'halo'; halo.style.left = o[0] + scrollX + 'px'; halo.style.top = o[1] + scrollY + 'px'; document.body.appendChild(halo); setTimeout(() => halo.remove(), 1200);
   if (type === 'res' && RES_ICON(d.r)) {
-    const tgt = d.r === 'vp' ? document.querySelector(`[data-mk="vp:${p.i}"]`) || document.querySelector(`#side .pl[data-p="${p.i}"] .vpb`) : document.querySelector(`#side .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
+    const tgt = d.r === 'vp' ? (anim.zone !== 'maj' && document.querySelector(`[data-mk="vp:${p.i}"]`)) || document.querySelector(`#side .pl[data-p="${p.i}"] .vpb`) : document.querySelector(`#side .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
     const n = Math.min(d.k || 1, 4);
     for (let i = 0; i < n; i++) { setTimeout(() => flyIcon(RES_ICON(d.r), o, tgt, 38), i * 140); }
     if (d.r === 'rev') { const t = tgt && tgt.getBoundingClientRect(); if (t) setTimeout(() => floatText(t.left + t.width / 2, t.top, '+' + d.k + ' révolte', '#ff8a7a'), 700 * spd()); }
@@ -574,7 +632,7 @@ $('#board').addEventListener('click', ev => {
   const k = el.dataset.k, ms = legalMap[k]; if (!ms) return;
   const sp = E.spaces()[k];
   let cand = ms;
-  if (sp.dual) { const r = el.getBoundingClientRect(); const side = (ev.clientX - r.left) < r.width / 2 ? sp.dual[0] : sp.dual[1]; const m2 = ms.filter(m => m.side === side); if (m2.length) cand = m2; }
+  if (sp.dual) { const r = el.getBoundingClientRect(); const side = (ev.clientX - r.left) < r.width / 2 ? sp.dual[0] : sp.dual[1]; const m2 = ms.filter(m => m.side === side); if (!m2.length) { toast(`Ce côté (${FAC_NAME[side]}) n'est pas disponible.`); return; } cand = m2; }
   const m = cand.find(m => !m.robots) || cand[0];
   lastSpace = k;
   resolve({ t: 'board', k: m.k, side: m.side, robots: m.robots });
@@ -645,7 +703,7 @@ const IC = {
 function invRow(q) {
   const inv = q.played.filter(id => C[id] && (C[id].kind === 'I' || C[id].kind === 'S'));
   if (!inv.length) return '';
-  return `<div class="ktt">Inventions jouées</div><div class="kts">${inv.map(id => `<span class="ivc${C[id].kind === 'S' ? ' sec' : ''}" data-zoom="img/c/${cardImgId(id)}" title="${esc(C[id].name)}" style="background-image:url(img/c/${cardImgId(id)})"></span>`).join('')}</div>`;
+  return `<div class="ktt">Inventions jouées</div><div class="kts">${inv.map(id => `<span class="ivc${C[id].kind === 'S' ? ' sec' + (q.secLv >= 2 ? ' b' : '') : ''}" data-zoom="img/c/${cardImgId(id, q)}" title="${esc(C[id].name)}" style="background-image:url(img/c/${cardImgId(id, q)})"></span>`).join('')}</div>`;
 }
 function playerCard(q) {
   const cur = G.cur === q.i ? ' cur' : '';
@@ -655,7 +713,7 @@ function playerCard(q) {
   <div class="plh"><img class="av" src="${mimg('em1', q.color)}" alt=""><div class="nm">${esc(q.name)}${q.i === ME ? ' <span style="font-size:14px;color:var(--mute)">(vous)</span>' : ''}<small>${st || '&nbsp;'}</small></div><span class="chip inch" data-r="inc" title="Revenu">${IC.inc}${incomeValue(q.inc)}</span><div class="vpb" data-r="vp" title="Points de victoire">${IC.vp}${q.vp}</div></div>
   <div class="chips"><span class="chip" data-r="gold" title="Or">${IC.gold}${q.gold}</span><span class="chip" data-r="ether" title="Éther">${IC.ether}${q.ether}</span><span class="chip" data-r="robot" title="Robots">${IC.robot}${q.robot}</span><span class="chip" data-r="rev" title="Révolte">${IC.rev}${q.rev}</span></div>
   <div class="chips"><span class="chip" title="Émissaires restants"><img src="${mimg('em1', q.color)}" alt="">${q.em}</span><span class="chip" title="Espions posés / disponibles"><img src="${mimg('spy', q.color)}" alt="">${E.spiesOn(q)}/${E.spMax(q)}</span><span class="chip" data-r="draw" title="Cartes en main">${IC.card}${q.hand.length}</span></div>
-  <div class="badges">${['arme', 'pers', 'cons', 'gear', 'INV', 'SCI', 'ORF', 'INS'].map(b => { const n = E.badgeCount(q, b); return n ? `<span title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n > 1 ? '×' + n : ''}</span>` : ''; }).join('') || '<span class="note" style="font-weight:400">Aucun badge</span>'}</div>${q.ktr.some(Boolean) ? `<div class="ktt">Contrats en cours</div><div class="kts">${q.ktr.map((id, ki) => !id ? '' : `<span class="ktc${valPick(q, ki) ? ' pick' : ''}" data-kv="${ki}" data-zoom="img/t/${id}.webp" title="${esc(CONTRACT_TXT[id])}" style="background-image:url(img/t/${id}.webp)"></span>`).join('')}</div>` : ''}${invRow(q)}</div>`;
+  <div class="badges">${[['INV', 'SCI', 'ORF', 'INS'], ['arme', 'pers', 'cons', 'gear']].map(grp => `<span class="bgrp">${grp.map(b => { const n = E.badgeCount(q, b); return `<span class="${n ? '' : 'none'}" title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n ? n : ''}</span>`; }).join('')}</span>`).join('')}</div>${q.ktr.some(Boolean) ? `<div class="ktt">Contrats en cours</div><div class="kts">${q.ktr.map((id, ki) => !id ? '' : `<span class="ktc${valPick(q, ki) ? ' pick' : ''}" data-kv="${ki}" data-zoom="img/t/${id}.webp" title="${esc(CONTRACT_TXT[id])}" style="background-image:url(img/t/${id}.webp)"></span>`).join('')}</div>` : ''}${invRow(q)}</div>`;
 }
 const REV_POS = [[945, 645], [915, 590], [945, 540], [915, 490], [945, 440], [915, 385], [945, 335]];
 function tableau(q) {
@@ -686,7 +744,7 @@ function tableau(q) {
   h += `<div class="sub" style="margin-top:0">Cartes posées <small style="font-family:'Josefin Sans';color:var(--mute)">${fcards.length} faction · ${inv.length} invention${inv.length > 1 ? 's' : ''}</small></div><div class="tab">`;
   for (const f of FACS) { const cs = fcards.filter(id => C[id].fac === f); if (cs.length) h += `<div class="casc">${cs.map(id => `<img src="img/c/${id}.webp" data-zoom="img/c/${id}.webp" alt="${esc(C[id].name)}">`).join('')}</div>`; }
   if (!fcards.length) h += '<span class="note">Aucune carte faction</span>';
-  h += `</div><div class="invrow">${inv.map(id => `<img src="img/c/${cardImgId(id)}" data-zoom="img/c/${cardImgId(id)}" alt="${esc(C[id].name)}">`).join('')}</div></div></div>`;
+  h += `</div><div class="invrow">${inv.map(id => `<img src="img/c/${cardImgId(id, q)}" data-zoom="img/c/${cardImgId(id, q)}" alt="${esc(C[id].name)}">`).join('')}</div></div></div>`;
   return h;
 }
 function nextHint(p, f) {
@@ -718,7 +776,7 @@ function domCorners() {
   }
   return h;
 }
-let prevDom = {}, domGain = null;
+let prevDom = {}, domGain = null, zoneHL = null;
 function animateDom(b) {
   const cur = {};
   b.querySelectorAll('.domr').forEach(el => { cur[el.dataset.dk] = el.style.top; const o = prevDom[el.dataset.dk];
@@ -743,8 +801,9 @@ const ovz = document.createElement('div'); ovz.id = 'ovz'; document.body.appendC
 function zoneShow(shapeSvg, cx, cy, title, rows, above) {
   const b = $('#board').getBoundingClientRect();
   Object.assign(ovz.style, { left: b.left + scrollX + 'px', top: b.top + scrollY + 'px', width: b.width + 'px', height: b.height + 'px', display: 'block' });
-  ovz.innerHTML = `<svg viewBox="0 0 1200 1200">${shapeSvg}</svg>${title ? `<div class="ovp${above ? ' above' : ''}" style="left:${cx / 12}%;top:${cy / 12}%"><h4>${title}</h4><table>${rows}</table></div>` : ''}`;
-  ovz.querySelector('svg').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+  zoneHL = shapeSvg; renderBoard();
+  ovz.innerHTML = `${title ? `<div class="ovp${above ? ' above' : ''}" style="left:${cx / 12}%;top:${cy / 12}%"><h4>${title}</h4><table>${rows}</table></div>` : ''}`;
+  const zs = document.querySelector('#board .zhl'); if (zs) zs.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
   if (title) ovz.querySelector('.ovp').animate([{ opacity: 0, transform: `translate(-50%,${above ? '-100%' : '-50%'}) scale(.6)` }, { opacity: 1, transform: `translate(-50%,${above ? '-100%' : '-50%'}) scale(1)` }], { duration: 450, delay: 350, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
 const rowHtml = (p, v, extra) => `<tr><td><span class="fdot" style="background:${p.color}"></span>${esc(p.automa ? 'Automa' : p.name)}</td><td class="v">${v}</td><td class="pt">${extra || ''}</td></tr>`;
@@ -768,8 +827,9 @@ io.onSupport = async (r, list) => {
 };
 io.onZoneEnd = async () => {
   domGain = null;
-  if (FAST()) { ovz.style.display = 'none'; return; }
+  if (FAST()) { zoneHL = null; ovz.style.display = 'none'; return; }
   render(); await sleep(500 * spd());
+  zoneHL = null; render();
   await ovz.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350 }).finished.catch(() => { });
   ovz.style.display = 'none'; ovz.innerHTML = '';
 };
@@ -791,22 +851,44 @@ let zoomT = null, zoomEl = null;
 document.addEventListener('mouseover', ev => {
   const im = ev.target.closest('[data-zoom]'); const z = $('#zoom');
   if (im === zoomEl) return;
-  zoomEl = im; clearTimeout(zoomT); z.style.display = 'none'; $('#zinfo').style.display = 'none';
+  zoomEl = im; clearTimeout(zoomT); z.style.display = 'none'; $('#zinfo').style.display = 'none'; $('#zoom2').style.display = 'none';
   if (!im) return;
   zoomT = setTimeout(() => {
     if (zoomEl !== im || !document.body.contains(im)) return;
     z.src = im.dataset.zoom; z.style.display = 'block';
+    const sm = /\/(S0\d)([ab])\.webp/.exec(im.dataset.zoom), z2 = $('#zoom2');
     const big = /\/(t)\//.test(z.src) ? 220 : 300; z.style.width = big + 'px';
     const r = im.getBoundingClientRect();
     let x = r.left - big - 14; if (x < 8) x = r.right + 14;
     if (x + big > innerWidth - 8) x = Math.max(8, innerWidth - big - 8);
     let y = Math.min(window.innerHeight - big * 1.45, Math.max(8, r.top - 40));
     z.style.left = x + 'px'; z.style.top = y + 'px';
+    if (sm) { // recto / verso côte à côte
+      z2.src = `img/c/${sm[1]}${sm[2] === 'a' ? 'b' : 'a'}.webp`; z2.style.width = big + 'px'; z2.style.display = 'block';
+      let x2 = x + big + 10; if (x2 + big > innerWidth - 8) { x2 = x; z.style.left = (x - big - 10) + 'px'; }
+      z2.style.left = x2 + 'px'; z2.style.top = y + 'px';
+    }
     if (im.dataset.maj) majInfo(im.dataset.maj, +im.dataset.mr, x, big, z);
   }, im.closest('#prompt') ? 500 : 750);
 });
+function majTable(hs, valf) {
+  const list = hs.map(q => ({ q, p: q, v: valf(q) })).sort((a, b) => b.v - a.v);
+  const rk = new Map(E.rank(list).map(x => [x.p, x.rank]));
+  return list.map(o => { const rank = rk.get(o.q) || '–'; const pts = rank === 1 ? 3 : rank === 2 ? 1 : 0; return `<tr><td class="rk">${rank}</td><td><span class="fdot" style="background:${o.q.color}"></span>${esc(o.q.name)}${o.q.i === ME ? ' <small>(vous)</small>' : ''}</td><td class="v">${o.v}</td><td class="pt">${pts ? '+' + pts + ' PV' : ''}</td></tr>`; }).join('');
+}
 function majInfo(m, rd, x, big, z) {
   const zi = $('#zinfo'), hs = G.players.filter(q => !q.automa);
+  if (m === 'PERM') { // les deux cas possibles selon le camp majoritaire de l'Assemblée en manche III
+    const side = E.permSide(), cur = s => side === s ? ' <small class="curc">(cas actuel)</small>' : '';
+    zi.innerHTML = `<h4>Tuile permanente</h4><p class="when">Décomptée en fin de manche III · 1er : 3 PV · 2e : 1 PV${G.automa ? ' · à 2 joueurs : au moins 5' : ''}</p>
+      <p class="case">${facLogo('L')} Plus de sièges à gauche (Invisibles / Insurgés) : <b>tuiles Révolte</b>${cur('L')}</p><table>${majTable(hs, q => q.tiles.length)}</table>
+      <p class="case">${facLogo('R')} Plus de sièges à droite (Scientistes / Orfèvres) : <b>contrats validés</b>${cur('R')}</p><table>${majTable(hs, q => q.kval.length)}</table>
+      ${side === 'X' ? '<p class="note">Aucun camp majoritaire pour l\u2019instant : en cas d\u2019égalité, tuiles + contrats sont additionnés.</p>' : ''}`;
+    zi.style.width = Math.max(big, 300) + 'px'; zi.style.left = x + 'px'; zi.style.display = 'block';
+    const zr = z.getBoundingClientRect(); let top = (zr.height ? zr.bottom : parseFloat(z.style.top) + big * 0.7) + 8;
+    if (top + zi.offsetHeight > innerHeight - 8) top = Math.max(8, parseFloat(z.style.top) - zi.offsetHeight - 8);
+    zi.style.top = top + 'px'; return;
+  }
   const list = hs.map(q => ({ q, p: q, v: E.majValue(q, m) })).sort((a, b) => b.v - a.v);
   const rk = new Map(E.rank(list).map(x => [x.p, x.rank]));
   const rows = list.map(o => { const rank = rk.get(o.q) || '–'; const pts = rank === 1 ? 3 : rank === 2 ? 1 : 0; return `<tr><td class="rk">${rank}</td><td><span class="fdot" style="background:${o.q.color}"></span>${esc(o.q.name)}${o.q.i === ME ? ' <small>(vous)</small>' : ''}</td><td class="v">${o.v}</td><td class="pt">${pts ? '+' + pts + ' PV' : ''}</td></tr>`; }).join('');

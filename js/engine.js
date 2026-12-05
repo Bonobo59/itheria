@@ -206,6 +206,7 @@ class Engine {
         pool.splice(pool.indexOf(id), 1); p.hand.push(id); p.secret = id; p.secLv = 1;
       } else {
         p.secLv = 2;
+        if (p.secret && !this.sim && this.io && this.io.onFlip) await this.io.onFlip(p, p.secret);
         if (p.secret && p.played.includes(p.secret)) { this.log(`${p.name} retourne ${C[p.secret].name} (niveau 2)`, p); await this.applyEff(p, C[p.secret].flip); }
       }
     }
@@ -296,6 +297,7 @@ class Engine {
     return out.slice(0, 4);
   }
   async executePay(p, pl, excludeId) {
+    if (!this.sim && this.io && this.io.onPay && !p.automa) await this.io.onPay(p, pl);
     p.gold -= pl.g; p.ether -= pl.e; p.robot -= pl.robots;
     for (let i = 0; i < pl.d; i++) {
       const opts = p.hand.filter(x => x !== excludeId).map(id => ({ l: C[id].name, v: id, img: 'img/c/' + cardImg(id) }));
@@ -487,7 +489,9 @@ class Engine {
     const opts = [];
     for (const a of from) for (const b of zones) if (a !== b) opts.push({ l: `Déplacer un espion ${FAC_NAME[a]} → ${FAC_NAME[b]}`, v: [a, b] });
     if (!opts.length) return;
-    const v = await this.choose(p, { k: 'spyMove', t: 'Tous vos espions sont posés : déplacez-en un', o: opts });
+    const v = await this.choose(p, { k: 'spyMove', t: 'Tous vos espions sont posés : vous pouvez en déplacer un', o: opts, opt: true, none: 'Ne pas déplacer' });
+    if (!v) return;
+    if (!this.sim && this.io && this.io.onSpyMove) await this.io.onSpyMove(p.i, v[0], v[1]);
     G.spies[v[0]].splice(G.spies[v[0]].indexOf(p.i), 1); G.spies[v[1]].push(p.i);
     this.log(`${p.name} déplace un espion vers les ${FAC_NAME[v[1]]}.`, p);
   }
@@ -496,7 +500,9 @@ class Engine {
     const G = this.G, zones = ['SCI', 'ORF', 'INS'], opts = [];
     for (const a of zones) { if (onlyFrom && a !== onlyFrom) continue; for (const q of this.opp(p)) if (G.spies[a].includes(q.i)) for (const b of zones) if (b !== a) opts.push({ l: `Espion de ${q.name} : ${FAC_NAME[a]} → ${FAC_NAME[b]}`, v: [q.i, a, b] }); }
     if (!opts.length) return;
-    const v = await this.choose(p, { k: 'moveEnemySpy', t: 'Déplacez un espion adverse', o: opts });
+    const v = await this.choose(p, { k: 'moveEnemySpy', t: 'Vous pouvez déplacer un espion adverse', o: opts, opt: true, none: 'Ne pas déplacer' });
+    if (!v) return;
+    if (!this.sim && this.io && this.io.onSpyMove) await this.io.onSpyMove(v[0], v[1], v[2]);
     G.spies[v[1]].splice(G.spies[v[1]].indexOf(v[0]), 1); G.spies[v[2]].push(v[0]);
   }
 
@@ -681,7 +687,7 @@ class Engine {
       const res = G.reserve[k];
       const sides = sp.dual || [sp.f];
       for (const side of sides) {
-        if (sp.inf) { out.push({ k, side, robots: 0 }); continue; }
+        if (sp.inf) { if (k === 'inv_inf' && occ.some(o => o.p === p.i)) continue; out.push({ k, side, robots: 0 }); continue; }
         const mine = occ.some(o => o.p === p.i) || (res != null && res === p.i && false);
         const blockedByRes = res != null && res !== p.i;
         const sideTaken = sp.dual ? occ.some(o => o.side === side) : occ.length > 0;
@@ -994,11 +1000,14 @@ class Engine {
     for (const m of ms) {
       const list = hs.map(q => ({ p: q, v: this.majValue(q, m) }));
       const rk = this.rank(list);
+      const prevAnim = this.anim, vis = !this.sim && this.io && this.io.onMaj;
+      if (vis) { await this.io.onMaj(m); this.anim = { zone: 'maj', m, i: 0 }; }
       for (const x of rk) {
         let v = x.rank === 1 ? 3 : x.rank === 2 ? 1 : 0;
         if (G.automa) { const th = m === 'PERM' ? 5 : MAJ[m].t2[G.round === 2 ? 0 : 1]; if (this.majValue(x.p, m) < th) v = 0; }
-        if (v) { x.p.vp += v; this.log(`Majorité « ${m === 'PERM' ? 'tuile permanente' : MAJ[m].txt} » : ${x.p.name} +${v} PV.`, x.p); }
+        if (v) { this.log(`Majorité « ${m === 'PERM' ? 'tuile permanente' : MAJ[m].txt} » : ${x.p.name} +${v} PV.`, x.p); for (let i = 0; i < v; i++) { x.p.vp++; await this.fx('res', x.p, { r: 'vp', k: 1 }); } }
       }
+      if (vis) this.anim = prevAnim;
     }
   }
   async phaseRevenus() {
@@ -1226,7 +1235,8 @@ const SPECIALS = {
     if (v === 'move1') p.gold -= 1;
     const zones = ['SCI', 'ORF', 'INS'], mo = [];
     for (const a of zones) if (e.spiesAt(p, a)) for (const b of zones) if (b !== a) mo.push({ l: `${FAC_NAME[a]} → ${FAC_NAME[b]}`, v: [a, b] });
-    const m = await e.choose(p, { k: 'spyMove', t: 'Déplacez un espion', o: mo }); if (!m) return;
+    const m = await e.choose(p, { k: 'spyMove', t: 'Déplacez un espion', o: mo, opt: true, none: 'Ne pas déplacer' }); if (!m) return;
+    if (!e.sim && e.io && e.io.onSpyMove) await e.io.onSpyMove(p.i, m[0], m[1]);
     e.G.spies[m[0]].splice(e.G.spies[m[0]].indexOf(p.i), 1); e.G.spies[m[1]].push(p.i);
   },
 };
