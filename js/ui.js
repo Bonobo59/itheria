@@ -581,7 +581,7 @@ function domCorners() {
   for (const f of FACS) {
     const c = DOM_CORNER[f], top = c[0] === 't', left = c[1] === 'l';
     const rows = G.players.map(q => ({ q, ...E.domDetail(q, f) })).filter(x => x.pts > 0).sort((a, b) => b.pts - a.pts || b.spies - a.spies);
-    const yOf = i => top ? M + HD + i * RH : 1 - M - HD - (i + 1) * RH; // haut de la ligne
+    const yOf = i => top ? M + HD + i * RH : 1 - M - HD - (rows.length - i) * RH; // haut de la ligne (1re place toujours en haut)
     const hx = left ? `left:${M * 100}%` : `right:${M * 100}%`;
     h += `<div class="domh ${c}" data-dh="${f}" style="${hx};top:${(top ? M : 1 - M - HD) * 100}%;height:${HD * 100}%" title="Domination ${FAC_NAME[f]} (en direct)"><img src="img/i/b_${f}.webp" alt=""><span>Domination</span></div>`;
     rows.forEach((x, i) => {
