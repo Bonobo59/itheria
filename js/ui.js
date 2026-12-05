@@ -110,24 +110,28 @@ function showCardChoice(p, q) {
 }
 function showPay(p, q) {
   const per = q.inv ? 2 : 1;
-  let n = 0;
   const handN = p.hand.filter(x => x !== q.card).length;
-  const maxN = Math.min(p.robot, Math.ceil(q.g / per) + 2 * q.e);
-  const alloc = k => { const r = Math.min(k, Math.ceil(q.g / per)); let rest = k - r; const re = q.inv ? Math.min(q.e, Math.floor(rest / 2)) : 0; return { r, re, used: r + 2 * re }; };
+  const rMax = Math.ceil(q.g / per);
+  let r = 0, re = 0; // robots pour l'or, conversions 2 robots = 1 éther
   const draw = () => {
-    const a = alloc(n);
-    const gNeed = Math.max(0, q.g - a.r * per), eNeed = q.e - a.re;
+    const used = r + 2 * re;
+    const gNeed = Math.max(0, q.g - r * per), eNeed = q.e - re;
     const d = Math.max(0, gNeed - p.gold);
-    const ok = eNeed <= p.ether && a.used <= p.robot && d <= handN;
+    const ok = eNeed <= p.ether && used <= p.robot && d <= handN;
+    const canR = r < rMax && used + 1 <= p.robot, canE = re < q.e && used + 2 <= p.robot;
     let h = `<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Paiement de « ${esc(C[q.card].name)} »</div>`;
-    h += `<div class="payw"><span class="line tot">Coût : ${IC.gold}<b>${gNeed}</b>${q.e ? ` ${IC.ether}<b>${eNeed}</b>` : ''}${a.used ? ` ${IC.robot}<b>${a.used}</b>` : ''}${a.used ? ` <span class="strike">(${q.g} or${q.e ? ', ' + q.e + ' éther' : ''})</span>` : ''}</span></div>`;
-    h += `<div class="payw"><span class="line">${IC.robot} Robots ${q.inv ? '(1 robot = −2 or, puis 2 robots = −1 éther)' : ''} <button class="stp" id="rM" ${n > 0 ? '' : 'disabled'}>−</button><b>${a.used}</b><button class="stp" id="rP" ${n < maxN ? '' : 'disabled'}>+</button></span></div>`;
+    h += `<div class="payw"><span class="line tot">Coût : ${IC.gold}<b>${gNeed}</b>${q.e ? ` ${IC.ether}<b>${eNeed}</b>` : ''}${used ? ` ${IC.robot}<b>${used}</b>` : ''}${used ? ` <span class="strike">(${q.g} or${q.e ? ', ' + q.e + ' éther' : ''})</span>` : ''}</span></div>`;
+    h += `<div class="payw"><span class="line">${IC.robot} ${q.inv ? '1 robot = −2 or' : 'Robots'} <button class="stp" id="rM" ${r > 0 ? '' : 'disabled'}>−</button><b>${r}</b><button class="stp" id="rP" ${canR ? '' : 'disabled'}>+</button></span>`;
+    if (q.inv && q.e) h += `<span class="line">${IC.robot}${IC.robot} 2 robots = 1 ${IC.ether} <button class="stp" id="eM" ${re > 0 ? '' : 'disabled'}>−</button><b>${re}</b><button class="stp" id="eP" ${canE ? '' : 'disabled'}>+</button></span>`;
+    h += `</div>`;
     if (d) h += `<div class="note">Il manque ${d} or : ${d} carte${d > 1 ? 's' : ''} de votre main ser${d > 1 ? 'ont' : 'a'} défaussée${d > 1 ? 's' : ''} (1 or chacune).</div>`;
+    if (eNeed > p.ether) h += `<div class="note">Il manque ${eNeed - p.ether} éther${q.inv ? ' : convertissez des robots (2 robots = 1 éther)' : ''}.</div>`;
     h += `<div class="opts"><button class="opt" id="pOk" ${ok ? '' : 'disabled'}>Valider le paiement</button><button class="opt none" id="pNo">Annuler</button></div>`;
     setPrompt(h);
-    $('#rM').onclick = () => { n = Math.max(0, n - 1); while (n > 0 && alloc(n).used === alloc(n - 1).used) n--; draw(); };
-    $('#rP').onclick = () => { const cur = alloc(n).used; let k = n + 1; while (k <= maxN && alloc(k).used === cur) k++; if (k <= maxN) n = k; draw(); };
-    $('#pOk').onclick = () => { if (!ok) return; resolve({ g: gNeed - d, r: a.r, re: a.re, e: eNeed, d, robots: a.used }); };
+    $('#rM').onclick = () => { r = Math.max(0, r - 1); draw(); };
+    $('#rP').onclick = () => { if (canR) r++; draw(); };
+    if ($('#eM')) { $('#eM').onclick = () => { re = Math.max(0, re - 1); draw(); }; $('#eP').onclick = () => { if (canE) re++; draw(); }; }
+    $('#pOk').onclick = () => { if (!ok) return; resolve({ g: gNeed - d, r, re, e: eNeed, d, robots: used }); };
     $('#pNo').onclick = () => resolve(null);
   };
   draw();
