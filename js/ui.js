@@ -243,9 +243,9 @@ function renderBoard() {
   const hs = G.players.filter(q => !q.automa);
   hs.forEach((q, qi) => {
     const off = (qi - (hs.length - 1) / 2) * 26;
-    for (const f of FACS) { const [x, y] = polar(BOARD.infX[f][q.inf[f]], 1062 + off); h += `<div class="tok inf" data-mk="inf:${q.i}:${f}" style="left:${px(x)};top:${py(y)};--c:${q.color}" title="${esc(q.name)} : influence ${FAC_NAME[f]} ${q.inf[f]}"></div>`; }
-    { const [x, y] = polar(7200 - (2320 + q.inc * 117), 1168 + off * 0.8); h += `<div class="tok incm" data-mk="inc:${q.i}" data-v="${incomeValue(q.inc)}" style="left:${px(x)};top:${py(y)};--c:${q.color}" title="${esc(q.name)} : revenu ${incomeValue(q.inc)}"></div>`; }
-    { let xp = (420 + (q.vp - 5) * 118.9) % 7200; if (xp < 0) xp += 7200; const [x, y] = polar(7200 - xp, 1238 + off * 0.6); h += `<div class="tok vpm" data-mk="vp:${q.i}" data-v="${q.vp}" style="left:${px(x)};top:${py(y)};--c:${q.color}" title="${esc(q.name)} : ${q.vp} PV">${q.vp}</div>`; }
+    for (const f of FACS) { const [x, y] = polar(BOARD.infX[f][q.inf[f]], 1062 + off); h += `<div class="tok inf" data-mk="inf:${q.i}:${f}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:url(img/m/tok_${q.color.slice(1)}.svg)" title="${esc(q.name)} : influence ${FAC_NAME[f]} ${q.inf[f]}"></div>`; }
+    { const [x, y] = polar(7200 - (2320 + q.inc * 117), 1168 + off * 0.8); h += `<div class="tok incm" data-mk="inc:${q.i}" data-v="${incomeValue(q.inc)}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:url(img/m/tok_${q.color.slice(1)}.svg)" title="${esc(q.name)} : revenu ${incomeValue(q.inc)}"></div>`; }
+    { let xp = (420 + (q.vp - 5) * 118.9) % 7200; if (xp < 0) xp += 7200; const [x, y] = polar(7200 - xp, 1238 + off * 0.6); h += `<div class="tok vpm" data-mk="vp:${q.i}" data-v="${q.vp}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:url(img/m/tok_${q.color.slice(1)}.svg)" title="${esc(q.name)} : ${q.vp} PV"><span>${q.vp}</span></div>`; }
   });
   // zones de l'Assemblée cliquables pour poser un siège
   if (pending && pending.q.k === 'seat') {
@@ -288,7 +288,7 @@ function animateMarkers(b, prev) {
   b.querySelectorAll('[data-mk]').forEach(el => {
     const o = prev[el.dataset.mk]; if (!o) return;
     if (o.l !== el.style.left || o.t !== el.style.top) {
-      el.animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: 'translate(-50%,-50%) scale(1.9)', offset: .35 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 1000, easing: 'ease-in-out' });
+      el.animate([{ transform: 'translate(-50%,-38%) scale(1)' }, { transform: 'translate(-50%,-38%) scale(1.9)', offset: .35 }, { transform: 'translate(-50%,-38%) scale(1)' }], { duration: 1000, easing: 'ease-in-out' });
       const [kind, pi, f] = el.dataset.mk.split(':');
       if (kind === 'inf') { const r = el.getBoundingClientRect(); floatText(r.left + r.width / 2, r.top - 4, '+1 influence ' + FAC_NAME[f], FAC_COL[f]); }
       el.animate([{ boxShadow: '0 0 0 0 rgba(255,230,150,.9)' }, { boxShadow: '0 0 18px 8px rgba(255,230,150,.9)' }, { boxShadow: '0 0 0 0 rgba(255,230,150,0)' }], { duration: 1100 });
