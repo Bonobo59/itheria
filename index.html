@@ -70,16 +70,18 @@ input[type=text]{background:#1b1020;border:1px solid var(--line);color:var(--ink
 #prompt .inner>.t{flex:1 1 320px;margin:0}
 #prompt .opts{margin-top:8px}
 .tbar{gap:10px!important}
-.tbtn{border:0;border-radius:10px;padding:9px 16px;min-height:42px;font:700 15px 'Josefin Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;color:#1d1206;box-shadow:0 3px 0 rgba(0,0,0,.35),0 6px 14px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.6);transition:transform .12s,filter .12s}
+.tbtn{border-radius:10px;padding:9px 16px;min-height:42px;font:700 15px 'Josefin Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;color:#1d1206;box-shadow:0 2px 6px rgba(0,0,0,.4);transition:transform .12s,filter .12s;font-weight:600}
 .tbtn small{font-weight:400;font-size:12.5px;opacity:.8}
-.tbtn:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.tbtn:hover{transform:translateY(-1px);filter:brightness(1.25)}
 .tbtn:disabled{opacity:.55;transform:none;cursor:default}
-.tb-pers{background:linear-gradient(180deg,#ffe9a8,#e0b04c)}
-.tb-sell{background:linear-gradient(180deg,#d9f3e6,#6fc59b)}
-.tb-free{background:linear-gradient(180deg,#e3ecf8,#9fb8d8)}
-.tb-pass{background:linear-gradient(180deg,#ffd6cf,#d9786a)}
-.tb-back{background:linear-gradient(180deg,#eee6f2,#b9a6c4)}
-#hand.sell img.sel{outline:3px solid #6fc59b;outline-offset:2px;filter:brightness(.75)}
+.tb-pers{background:#3b2c1c;color:#f3e2bd;border:1px solid #b8914a}
+.tb-sell{background:#24382f;color:#d8efe2;border:1px solid #5c9a7c}
+.tb-free{background:#26303d;color:#dde7f4;border:1px solid #7890ad}
+.tb-pass{background:#3d2426;color:#f4d9d5;border:1px solid #a8615a}
+.tb-back{background:#302636;color:#e6dcec;border:1px solid #85718f}
+#hand.sell img.sel{outline:3px solid #5c9a7c;outline-offset:2px;filter:brightness(.75)}
+.spy.pickable{pointer-events:auto;cursor:pointer;filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px var(--gold2))!important;animation:glow2 1.4s infinite}
+.spy.chosen{filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px #ffd24a)!important;transform:translate(-50%,-50%) scale(1.25)!important}
 .flycard{position:fixed;z-index:85;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.7);pointer-events:none}
 #prompt .opt{background:linear-gradient(180deg,#f7e9c6,#dcbf86);color:#2a1606;border:1px solid #f1d48c;font-weight:600;box-shadow:0 2px 0 #8a6a2e,0 4px 10px rgba(0,0,0,.45)}
 #prompt .opt:hover,#prompt .opt:focus-visible{background:linear-gradient(180deg,#fff4d8,#ecd49c);border-color:#fff;transform:translateY(-1px)}
@@ -286,6 +288,7 @@ main{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-item
 .maj img{width:116px;border-radius:6px;cursor:default}
 .ktt{margin-top:8px;font:14px 'Marcellus SC',serif;color:var(--gold2)}
 .kts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ktc.pick,.pz.k.pick{cursor:pointer!important;outline:3px solid var(--gold2);outline-offset:1px;animation:glow2 1.4s infinite}
 .ktc{width:96px;aspect-ratio:280/185;border-radius:6px;background-size:107.1% auto;background-position:50% 18.1%;background-repeat:no-repeat;box-shadow:0 2px 6px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.6);cursor:zoom-in}
 #ovz{position:fixed;z-index:40;pointer-events:none;display:none}
 #ovz svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -318,7 +321,7 @@ main{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-item
 .log .h{color:var(--gold2);font-family:'Marcellus SC'}
 .aid img{width:min(420px,44vw);border-radius:10px;margin:4px}
 
-.pls{display:grid;gap:8px}
+.pls{display:grid;gap:8px;margin-bottom:10px}
 .pl{background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 22%,#24152a) 0,#24152a 55%);border:1px solid var(--line);border-left:5px solid var(--pc);border-radius:12px;padding:8px 12px;cursor:pointer}
 .pl.cur{box-shadow:0 0 0 2px var(--gold2);border-color:var(--gold2)}
 .plh{display:flex;align-items:center;gap:8px}
@@ -357,8 +360,9 @@ main{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-item
 .invrow img{width:84px;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.6);cursor:default}
 .sub{font:15px 'Marcellus SC';color:var(--gold2);margin:8px 0 4px}
 </style>
+      <div class="pls" id="mypl"></div>
       <div class="card-panel" id="me"></div>
-      <div class="card-panel"><h3>Joueurs</h3><div class="pls" id="players"></div></div>
+      <div class="pls" id="players"></div>
     </div>
   </main>
 </div>

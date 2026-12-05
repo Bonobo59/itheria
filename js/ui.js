@@ -54,7 +54,7 @@ function setPrompt(h) {
   if (w || t) { const d = document.createElement('div'); d.className = 'inner'; el.insertBefore(d, el.firstChild); if (w) d.appendChild(w); if (t) d.appendChild(t); }
 }
 new ResizeObserver(() => document.documentElement.style.setProperty('--ph', $('#prompt').offsetHeight + 'px')).observe($('#prompt'));
-function resolve(v) { const p = pending; pending = null; clearLegal(); setPrompt(`<div class="who" style="color:${p.p.color}">${esc(p.p.name)}</div><div class="t">…</div><div class="ticker" id="tick"></div>`); renderTicker(); p.res(v); render(); }
+function resolve(v) { spySrc = null; const p = pending; pending = null; clearLegal(); setPrompt(`<div class="who" style="color:${p.p.color}">${esc(p.p.name)}</div><div class="t">…</div><div class="ticker" id="tick"></div>`); renderTicker(); p.res(v); render(); }
 
 // ---------- prompt ----------
 const facLogo = f => FACS.includes(f) ? `<img class="flogo" src="img/i/b_${f}.webp" alt="${FAC_NAME[f]}">` : f === 'L' ? facLogo('INV') + facLogo('INS') : f === 'R' ? facLogo('SCI') + facLogo('ORF') : '';
@@ -85,7 +85,7 @@ function showPrompt() {
   if (q.k === 'contract' && q.o.every(o => G.kpub.includes(o.v))) return showAssetPick(p, q, 'un contrat');
   if (q.k === 'payW') return showPay(p, q);
   if (q.k === 'boost' && stage.style.display === 'block') return showBoost(p, q);
-  let h = `<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)}${q.k === 'spyZone' ? ' Cliquez une zone en surbrillance sur le plateau.' : ''}</div>`;
+  let h = `<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)}${q.k === 'spyZone' ? ' Cliquez une zone en surbrillance sur le plateau.' : (q.k === 'spyMove' || q.k === 'moveEnemySpy') ? ' — cliquez un espion qui brille sur le plateau, puis sa zone d\u2019arrivée.' : ''}</div>`;
   if (q.multi) {
     h += `<div class="opts">${q.o.map(optHtml).join('')}</div><div class="opts" style="margin-top:8px"><button class="opt" id="mOk"></button></div>`;
     setPrompt(h);
@@ -188,20 +188,36 @@ function showAssetPick(p, q, where) {
 let legalMap = {};
 function clearLegal() { legalMap = {}; document.querySelectorAll('.pill.legal,.pill.robot').forEach(x => x.classList.remove('legal', 'robot')); }
 let sellSel = null;
+// déplacement d'espion : on clique l'espion, puis la zone d'arrivée
+let spySrc = null;
+const spyOptFrom = v => v.length === 3 ? { pi: v[0], z: v[1], to: v[2] } : { pi: pending.p.i, z: v[0], to: v[1] };
+function spyMoveSrcs() { if (!pending || !['spyMove', 'moveEnemySpy'].includes(pending.q.k) || pending.p.i !== ME) return null; return pending.q.o.map(o => spyOptFrom(o.v)); }
+// contrat réalisé cliquable pour le valider (action personnelle)
+function valPick(q, i) {
+  if (!pending || q.i !== ME || pending.p.i !== ME) return false;
+  if (pending.q.k === 'turn') return E.personalOptions(q).some(a => a.t === 'val' && a.i === i);
+  if (pending.q.k === 'pers2') return pending.q.o.some(o => o.v.t === 'val' && o.v.i === i);
+  return false;
+}
+document.addEventListener('click', ev => {
+  const el = ev.target.closest('[data-kv].pick'); if (!el || !pending) return;
+  ev.stopPropagation();
+  const i = +el.dataset.kv, q = pending.q;
+  if (q.k === 'turn') { const a = E.personalOptions(pending.p).find(a => a.t === 'val' && a.i === i); if (a) resolve({ t: 'pers', a }); }
+  else if (q.k === 'pers2') { const o = q.o.find(o => o.v.t === 'val' && o.v.i === i); if (o) resolve(o.v); }
+}, true);
 function showTurn(p) {
   sellSel = null;
   const pl = E.legalPlacements(p);
   legalMap = {};
   for (const m of pl) { (legalMap[m.k] = legalMap[m.k] || []).push(m); }
   const pers = E.personalOptions(p), free = E.freeActions(p);
-  let h = `<div class="who" style="color:${p.color}">À vous, ${esc(p.name)}</div><div class="t">Cliquez une case brillante du plateau pour y poser ${p.em ? 'vos émissaires (' + p.em + ' restants)' : '…'}.</div>`;
+  let h = `<div class="who" style="color:${p.color}">À vous, ${esc(p.name)}</div><div class="t">Cliquez une case brillante du plateau pour y poser ${p.em ? 'vos émissaires (' + p.em + ' restants)' : '…'}${pers.length ? ', ou faites une action personnelle : tuile Révolte en surbrillance ou contrat réalisé dans votre zone' : ''}.</div>`;
   h += `<div class="opts tbar">`;
-  if (pers.length) h += `<button class="tbtn tb-pers" id="oPers">Actions personnelles <small>${pers.length}</small></button>`;
   if (p.hand.length) h += `<button class="tbtn tb-sell" id="oSell">Vendre des cartes <small>1 or / carte</small></button>`;
   free.forEach((a, i) => { h += `<button class="tbtn tb-free" data-f="${i}">${esc(a.l)}</button>`; });
   h += `<button class="tbtn tb-pass" id="oPass">Passer <small>fin de manche pour vous</small></button></div><div class="ticker" id="tick"></div>`;
   setPrompt(h); renderTicker();
-  if ($('#oPers')) $('#oPers').onclick = () => showPers(p, pers);
   if ($('#oSell')) $('#oSell').onclick = () => { sellSel = new Set(); showSell(p); };
   $('#prompt').querySelectorAll('[data-f]').forEach(b => b.onclick = () => resolve(free[+b.dataset.f]));
   $('#oPass').onclick = () => { if (p.em > 0 && !confirmBox('Passer ? Vous ne jouerez plus de la manche.')) return; resolve({ t: 'pass' }); };
@@ -230,7 +246,7 @@ io.onSell = async (p, ids) => {
   const used = new Set();
   const flights = ids.map((id, k) => {
     const el = imgs.find((e, j) => e.dataset.id === id && !used.has(j) && used.add(j));
-    const src = el || document.querySelector(`#players .pl[data-p="${p.i}"] .av`); if (!src) return null;
+    const src = el || document.querySelector(`#side .pl[data-p="${p.i}"] .av`); if (!src) return null;
     const r = src.getBoundingClientRect(); from.push([r.left + r.width / 2, r.top + r.height / 2]);
     const c = document.createElement('img'); c.className = 'flycard'; c.src = 'img/c/' + cardImgId(id);
     Object.assign(c.style, { left: r.left + 'px', top: r.top + 'px', width: (el ? r.width : 60) + 'px' }); document.body.appendChild(c);
@@ -238,7 +254,7 @@ io.onSell = async (p, ids) => {
     return c.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left - r.left}px,${d.top - r.top - 40}px) rotate(${12 - k * 6}deg) scale(.3)`, opacity: .2 }], { duration: 700, delay: k * 120, easing: 'ease-in', fill: 'forwards' }).finished.then(() => c.remove());
   });
   await Promise.all(flights.filter(Boolean));
-  const tgt = document.querySelector(`#players .pl[data-p="${p.i}"] [data-r="gold"]`);
+  const tgt = document.querySelector(`#side .pl[data-p="${p.i}"] [data-r="gold"]`);
   from.forEach((o, k) => setTimeout(() => flyIcon(RES_ICON('gold'), o, tgt, 38), k * 140));
   if (tgt) { const t = tgt.getBoundingClientRect(); setTimeout(() => floatText(t.left + t.width / 2, t.top, '+' + ids.length + ' or', '#ffe08a'), 700); }
   await sleep(950 + ids.length * 140);
@@ -293,15 +309,17 @@ function renderBoard() {
     if (G.reserve[k] != null) h += `<div class="coin" style="left:${px(x + w * 0.5)};top:${py(y)}" title="Réservée par ${esc(G.players[G.reserve[k]].name)}"></div>`;
   }
   // espions
-  const SA = spyArea();
+  const SA = spyArea(), ch0 = {};
   for (const z of ['SCI', 'ORF', 'INS']) {
     const A = SA[z], seenS = {};
-    G.spies[z].forEach((pi, j) => { seenS[pi] = (seenS[pi] || 0) + 1; const n = A.slots.length, sl = A.slots[j % n], k = Math.floor(j / n), cx = sl[0] + k * 14, cy = sl[1] - k * 12; h += `<img class="spy" data-key="s:${z}:${pi}:${seenS[pi]}" data-p="${pi}" data-b="-50%" src="${mimg('spy', G.players[pi].color)}" style="left:${px(cx)};top:${py(cy)}" alt="">`; });
+    G.spies[z].forEach((pi, j) => { seenS[pi] = (seenS[pi] || 0) + 1; const n = A.slots.length, sl = A.slots[j % n], k = Math.floor(j / n), cx = sl[0] + k * 14, cy = sl[1] - k * 12; const mv = spyMoveSrcs(); const pk = mv && mv.some(o => o.pi === pi && o.z === z); const ch = spySrc && spySrc.pi === pi && spySrc.z === z && !ch0[z + pi] && (ch0[z + pi] = 1);
+      h += `<img class="spy${pk ? ' pickable' : ''}${ch ? ' chosen' : ''}" data-key="s:${z}:${pi}:${seenS[pi]}" data-p="${pi}" data-sz="${z}" data-b="-50%" src="${mimg('spy', G.players[pi].color)}" style="left:${px(cx)};top:${py(cy)}" alt="">`; });
   }
   // zones espions cliquables quand il faut en choisir une
-  if (pending && pending.q.k === 'spyZone') {
+  const zoneOpts = !pending ? null : pending.q.k === 'spyZone' ? pending.q.o.map((o, i) => ({ i, z: o.v })) : spySrc && spyMoveSrcs() ? pending.q.o.map((o, i) => ({ i, o })).filter(x => spyOptFrom(x.o.v).pi === spySrc.pi && spyOptFrom(x.o.v).z === spySrc.z).map(x => ({ i: x.i, z: spyOptFrom(x.o.v).to })) : null;
+  if (zoneOpts) {
     const [ox, oy] = OFF();
-    h += `<svg class="szsvg" viewBox="${ox} ${oy} ${S} ${S}">${pending.q.o.map((o, i) => { const A = SA[o.v]; if (!A) return ''; const pts = []; for (let j = 0; j < A.poly.length; j += 2) pts.push(A.poly[j] + ',' + A.poly[j + 1]); return `<polygon class="szp" data-szi="${i}" points="${pts.join(' ')}"/>`; }).join('')}</svg>`;
+    h += `<svg class="szsvg" viewBox="${ox} ${oy} ${S} ${S}">${zoneOpts.map(({ i, z }) => { const A = SA[z]; if (!A) return ''; const pts = []; for (let j = 0; j < A.poly.length; j += 2) pts.push(A.poly[j] + ',' + A.poly[j + 1]); return `<polygon class="szp" data-szi="${i}" points="${pts.join(' ')}"/>`; }).join('')}</svg>`;
   }
   // sièges
   for (const r in G.asm) G.asm[r].forEach((s, si) => { if (s.o !== null) h += `<img class="seatm" data-key="t:${G.round > 2 ? 3 : 1}:${r}:${si}:${s.o}" data-p="${s.o}" data-b="-50%" data-rot="${s.a || 0}" src="${mimg('seat', G.players[s.o].color)}" style="left:${px(s.x)};top:${py(s.y)};transform:translate(-50%,-50%) rotate(${s.a || 0}deg)" title="${esc(G.players[s.o].name)}" alt="">`; });
@@ -368,7 +386,7 @@ function animateMarkers(b, prev) {
     if (o.v != null && el.dataset.v != null && +el.dataset.v > +o.v) {
       const r = el.getBoundingClientRect(); const isVp = el.dataset.mk.startsWith('vp');
       setTimeout(() => floatText(r.left + r.width / 2, r.top - 6, '+' + (el.dataset.v - o.v) + (isVp ? ' PV' : ' revenu'), isVp ? '#ffe08a' : '#ffd27a'), 500);
-      if (isVp) { const s = document.querySelector(`#players .pl[data-p="${el.dataset.mk.split(':')[1]}"] .vpb`); if (s) s.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 700 }); }
+      if (isVp) { const s = document.querySelector(`#side .pl[data-p="${el.dataset.mk.split(':')[1]}"] .vpb`); if (s) s.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 700 }); }
     }
   });
 }
@@ -390,7 +408,7 @@ io.onCardStart = async (p, id) => {
   img.src = 'img/c/' + cardImgId(id);
   Object.assign(stage.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', display: 'block' });
   stage.querySelector('.bz').className = 'bz';
-  const src = (p.i === ME ? $('#hand') : null) || document.querySelector(`#players .pl[data-p="${p.i}"] .av`);
+  const src = (p.i === ME ? $('#hand') : null) || document.querySelector(`#side .pl[data-p="${p.i}"] .av`);
   if (src && !RM()) {
     const s = src.getBoundingClientRect();
     await stage.animate([{ transform: `translate(${s.left - r.x}px,${s.top - r.y}px) scale(.25)`, opacity: .3 }, { transform: 'translate(0,0) scale(1)', opacity: 1 }], { duration: 650 * spd(), easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
@@ -402,7 +420,7 @@ io.onCardEnd = async (p) => {
   render();
   await sleep(350 * spd());
   const r = stage.getBoundingClientRect();
-  const dst = document.querySelector(`#tabs .tb`) && p.i === ME ? $('#tabs .tb') : document.querySelector(`#players .pl[data-p="${p.i}"]`);
+  const dst = document.querySelector(`#tabs .tb`) && p.i === ME ? $('#tabs .tb') : document.querySelector(`#side .pl[data-p="${p.i}"]`);
   if (dst && !RM()) { const d = dst.getBoundingClientRect(); await stage.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left + d.width / 2 - r.left - r.width / 2}px,${d.top + 20 - r.top - r.height / 2}px) scale(.12)`, opacity: 0 }], { duration: 600 * spd(), easing: 'ease-in' }).finished; }
   stage.style.display = 'none';
 };
@@ -429,7 +447,7 @@ function fxTarget(type, p, d) {
   if (type === 'inf') return el(`[data-mk="inf:${p.i}:${d.f}"]`);
   if (type === 'inc') return el(`[data-mk="inc:${p.i}"]`);
   if (type === 'res' && d.r === 'vp') return el(`[data-mk="vp:${p.i}"]`);
-  if (type === 'res') return el(`#players .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
+  if (type === 'res') return el(`#side .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
   if (type === 'spy') { const b = spyArea()[d.z].box; return boardPt(b[0] + b[2] / 2, b[1] + b[3] / 2); }
   if (type === 'seat') { const sl = G.asm[d.r]; const xs = sl.map(s => s.x), ys = sl.map(s => s.y); return boardPt((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2); }
   if (type === 'contract') return el('#kA');
@@ -453,7 +471,7 @@ io.onFx = async (type, p, d, anim) => {
   const o = fxOrigin(anim); anim.i++;
   const halo = document.createElement('div'); halo.className = 'halo'; halo.style.left = o[0] + 'px'; halo.style.top = o[1] + 'px'; document.body.appendChild(halo); setTimeout(() => halo.remove(), 1200);
   if (type === 'res' && RES_ICON(d.r)) {
-    const tgt = d.r === 'vp' ? document.querySelector(`#players .pl[data-p="${p.i}"] .vpb`) : document.querySelector(`#players .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
+    const tgt = d.r === 'vp' ? document.querySelector(`#side .pl[data-p="${p.i}"] .vpb`) : document.querySelector(`#side .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
     const n = Math.min(d.k || 1, 4);
     for (let i = 0; i < n; i++) { setTimeout(() => flyIcon(RES_ICON(d.r), o, tgt, 38), i * 140); }
     if (d.r === 'vp') { const t = tgt && tgt.getBoundingClientRect(); if (t) setTimeout(() => floatText(t.left + t.width / 2, t.top, '+' + d.k + ' PV'), 700 * spd()); }
@@ -478,7 +496,7 @@ function animateNew(b) {
   if (prevKeys && !RM()) {
     for (const el of els) {
       if (prevKeys.has(el.dataset.key)) continue;
-      const src = document.querySelector(`#players .pl[data-p="${el.dataset.p}"] .av`) || document.querySelector(`#players .pl[data-p="${el.dataset.p}"]`);
+      const src = document.querySelector(`#side .pl[data-p="${el.dataset.p}"] .av`) || document.querySelector(`#side .pl[data-p="${el.dataset.p}"]`);
       const r1 = el.getBoundingClientRect(); let dx = 0, dy = -120;
       if (src) { const r0 = src.getBoundingClientRect(); dx = (r0.left + r0.width / 2) - (r1.left + r1.width / 2); dy = (r0.top + r0.height / 2) - (r1.top + r1.height / 2); }
       const base = `translate(-50%,${el.dataset.b})${el.dataset.rot ? ` rotate(${el.dataset.rot}deg)` : ''}`;
@@ -493,7 +511,9 @@ function animateNew(b) {
 }
 $('#board').addEventListener('click', ev => {
   const sz = ev.target.closest('[data-szi]');
-  if (sz && pending && pending.q.k === 'spyZone') return resolve(pending.q.o[+sz.dataset.szi].v);
+  if (sz && pending && (pending.q.k === 'spyZone' || spySrc)) { spySrc = null; return resolve(pending.q.o[+sz.dataset.szi].v); }
+  const spyEl = ev.target.closest('.spy.pickable');
+  if (spyEl && pending) { spySrc = { pi: +spyEl.dataset.p, z: spyEl.dataset.sz }; renderBoard(); return; }
   const rg = ev.target.closest('.reg');
   if (rg && pending && pending.q.k === 'seat') {
     const opts = pending.q.o.filter(o => o.v.r === rg.dataset.r);
@@ -532,7 +552,8 @@ function render() {
   $('#hLaw').textContent = G.law ? `Loi : ${LAWS[G.law].name}` : (G.nextLaw ? `Prochaine loi : ${LAWS[G.nextLaw].name}` : 'Aucune loi en vigueur');
   renderBoard();
   // joueurs
-  $('#players').innerHTML = G.players.map(q => playerCard(q)).join('');
+  $('#mypl').innerHTML = playerCard(G.players[ME]);
+  $('#players').innerHTML = G.players.filter(q => q.i !== ME).map(q => playerCard(q)).join('');
   // main du joueur
   const me = G.players[ME];
   const choosing = pending && pending.q.k === 'card';
@@ -582,7 +603,7 @@ function playerCard(q) {
   <div class="plh"><img class="av" src="${mimg('em1', q.color)}" alt=""><div class="nm">${esc(q.name)}${q.i === ME ? ' <span style="font-size:14px;color:var(--mute)">(vous)</span>' : ''}<small>${st || '&nbsp;'}</small></div><span class="chip inch" data-r="inc" title="Revenu">${IC.inc}${incomeValue(q.inc)}</span><div class="vpb" data-r="vp" title="Points de victoire">${IC.vp}${q.vp}</div></div>
   <div class="chips"><span class="chip" data-r="gold" title="Or">${IC.gold}${q.gold}</span><span class="chip" data-r="ether" title="Éther">${IC.ether}${q.ether}</span><span class="chip" data-r="robot" title="Robots">${IC.robot}${q.robot}</span><span class="chip" data-r="rev" title="Révolte">${IC.rev}${q.rev}</span></div>
   <div class="chips"><span class="chip" title="Émissaires restants"><img src="${mimg('em1', q.color)}" alt="">${q.em}</span><span class="chip" title="Espions posés / disponibles"><img src="${mimg('spy', q.color)}" alt="">${E.spiesOn(q)}/${E.spMax(q)}</span><span class="chip" data-r="draw" title="Cartes en main">${IC.card}${q.hand.length}</span></div>
-  <div class="badges">${['arme', 'pers', 'cons', 'gear', 'INV', 'SCI', 'ORF', 'INS'].map(b => { const n = E.badgeCount(q, b); return n ? `<span title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n > 1 ? '×' + n : ''}</span>` : ''; }).join('') || '<span class="note" style="font-weight:400">Aucun badge</span>'}</div>${q.ktr.some(Boolean) ? `<div class="ktt">Contrats en cours</div><div class="kts">${q.ktr.filter(Boolean).map(id => `<span class="ktc" data-zoom="img/t/${id}.webp" title="${esc(CONTRACT_TXT[id])}" style="background-image:url(img/t/${id}.webp)"></span>`).join('')}</div>` : ''}</div>`;
+  <div class="badges">${['arme', 'pers', 'cons', 'gear', 'INV', 'SCI', 'ORF', 'INS'].map(b => { const n = E.badgeCount(q, b); return n ? `<span title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n > 1 ? '×' + n : ''}</span>` : ''; }).join('') || '<span class="note" style="font-weight:400">Aucun badge</span>'}</div>${q.ktr.some(Boolean) ? `<div class="ktt">Contrats en cours</div><div class="kts">${q.ktr.map((id, ki) => !id ? '' : `<span class="ktc${valPick(q, ki) ? ' pick' : ''}" data-kv="${ki}" data-zoom="img/t/${id}.webp" title="${esc(CONTRACT_TXT[id])}" style="background-image:url(img/t/${id}.webp)"></span>`).join('')}</div>` : ''}</div>`;
 }
 const REV_POS = [[945, 645], [915, 590], [945, 540], [915, 490], [945, 440], [915, 385], [945, 335]];
 function tableau(q) {
@@ -596,7 +617,7 @@ function tableau(q) {
   [65, 290, 515].forEach((y, i) => {
     const k = q.ktr[i];
     if (i >= q.slots) return;
-    h += k ? `<div class="pz k${E.contractOK(q, k, false) ? ' ok' : ''}" style="${P(335, y, 162, 200)}"><img src="img/t/${k}.webp" data-zoom="img/t/${k}.webp" alt=""></div>` : '';
+    h += k ? `<div class="pz k${E.contractOK(q, k, false) ? ' ok' : ''}${valPick(q, i) ? ' pick' : ''}" data-kv="${i}" style="${P(335, y, 162, 200)}"><img src="img/t/${k}.webp" data-zoom="img/t/${k}.webp" alt=""></div>` : '';
   });
   // tuiles révolte (3 emplacements, au-delà empilées sur le 3e)
   q.tiles.forEach((id, i) => { const slot = Math.min(i, 2), y = [50, 268, 488][slot] + (i > 2 ? (i - 2) * 14 : 0); h += `<div class="pz t" style="${P(602 + (i > 2 ? (i - 2) * 8 : 0), y, 168, 200)}"><img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" alt=""></div>`; });
@@ -748,10 +769,11 @@ function modal(html) { const m = document.createElement('div'); m.className = 'm
 $('#bAid').onclick = () => modal(`<h2>Aide de jeu</h2><div class="aid"><img src="img/b/aid1.webp" alt=""><img src="img/b/aid2.webp" alt=""></div><h3>Pistes d'influence</h3><p>${FACS.map(f => `<b style="color:${FAC_COL[f]}">${FAC_NAME[f]}</b> : ${PW_LV[f][0]} → ${PW_TXT[f][0]} · ${PW_LV[f][1]} → ${PW_TXT[f][1]}`).join('<br>')}</p>`);
 $('#bLog').onclick = () => { let cur = 0; modal(`<h2>Journal</h2><div class="log">${G.log.map(l => { const hd = l.r !== cur ? `<div class="h">Manche ${ROMAN[l.r]}</div>` : ''; cur = l.r; return hd + `<div>${esc(l.m)}</div>`; }).join('')}</div>`); };
 $('#bMenu').onclick = () => { const m = modal(`<h2>Menu</h2><p>Quitter la partie en cours ?</p><button class="big" id="quit">Retour au menu principal</button>`); m.querySelector('#quit').onclick = () => { if (window.NETG && window.NETAPI) { m.remove(); window.NETAPI.quit(); window.NETAPI.netStart(); } else location.reload(); }; };
-$('#players').onclick = ev => {
-  const el = ev.target.closest('.pl'); if (!el) return; const q = G.players[+el.dataset.p]; if (q.automa) return;
+$('#side').addEventListener('click', ev => {
+  if (ev.target.closest('.pick')) return;
+  const el = ev.target.closest('.pls .pl'); if (!el) return; const q = G.players[+el.dataset.p]; if (q.automa) return;
   modal(`<h2 style="color:${q.color}">${esc(q.name)} — ${q.vp} PV</h2><div style="width:min(760px,86vw)">${playerCard(q)}${tableau(q)}</div>`);
-};
+});
 function endModal(res) {
   const me = res.findIndex(r => r.i === ME);
   modal(`<h2>${me === 0 ? 'Victoire ! Votre famille dirige Itheria.' : 'Fin de partie'}</h2><div class="log">${res.map((r, k) => `<div style="font-size:17px"><b>${k + 1}.</b> <span style="color:${G.players[r.i].color}">${esc(r.name)}</span> — ${r.vp} PV <span class="note">(départage ${r.tb})</span></div>`).join('')}</div><button class="big" onclick="location.reload()">Nouvelle partie</button>`);
