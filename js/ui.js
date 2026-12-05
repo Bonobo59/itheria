@@ -80,7 +80,7 @@ function showPrompt() {
   if (q.k === 'contract' && q.o.every(o => G.kpub.includes(o.v))) return showAssetPick(p, q, 'un contrat');
   if (q.k === 'payW') return showPay(p, q);
   if (q.k === 'boost' && stage.style.display === 'block') return showBoost(p, q);
-  let h = `<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)}</div>`;
+  let h = `<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)}${q.k === 'spyZone' ? ' Cliquez une zone en surbrillance sur le plateau.' : ''}</div>`;
   if (q.multi) {
     h += `<div class="opts">${q.o.map(optHtml).join('')}</div><div class="opts" style="margin-top:8px"><button class="opt" id="mOk"></button></div>`;
     setPrompt(h);
@@ -197,6 +197,7 @@ function toast(m) { const t = $('#tip'); t.hidden = false; t.textContent = m; t.
 
 // ---------- plateau ----------
 const S = BOARD.size;
+const spyArea = () => BOARD.spyArea[(G.bk === '4' ? '4' : '3') + (G.round >= 3 ? 'r' : '')];
 // jetons cylindriques (influence / revenu / PV) : SVG inline, aucune image à charger
 { const sh = (h, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.substr(i, 2), 16) * f).toString(16).padStart(2, '0')).join('');
   const svg = c => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 220"><path d="M8 84 V138 A92 74 0 0 0 192 138 V84 Z" fill="${sh(c, .55)}" stroke="#000" stroke-width="7" stroke-linejoin="round"/><ellipse cx="100" cy="84" rx="92" ry="74" fill="${c}" stroke="#000" stroke-width="7"/><ellipse cx="100" cy="84" rx="87" ry="69" fill="none" stroke="${sh(c, .6)}" stroke-width="5"/></svg>`;
@@ -238,11 +239,13 @@ function renderBoard() {
     if (G.reserve[k] != null) h += `<div class="coin" style="left:${px(x + w * 0.5)};top:${py(y)}" title="Réservée par ${esc(G.players[G.reserve[k]].name)}"></div>`;
   }
   // espions
+  const SA = spyArea();
   for (const z of ['SCI', 'ORF', 'INS']) {
-    const pos = (G.round >= 3 && BOARD.spyZone3[z]) || BOARD.spyZone[z];
-    const seenS = {};
-    G.spies[z].forEach((pi, j) => { seenS[pi] = (seenS[pi] || 0) + 1; const cx = pos[0] - 60 + (j % 4) * 40, cy = pos[1] + 90 + Math.floor(j / 4) * 55; h += `<img class="spy" data-key="s:${z}:${pi}:${seenS[pi]}" data-p="${pi}" data-b="-80%" src="${mimg('spy', G.players[pi].color)}" style="left:${px(cx)};top:${py(cy)}" alt="">`; });
+    const A = SA[z], seenS = {};
+    G.spies[z].forEach((pi, j) => { seenS[pi] = (seenS[pi] || 0) + 1; const n = A.slots.length, sl = A.slots[j % n], k = Math.floor(j / n), cx = sl[0] + k * 14, cy = sl[1] - k * 12; h += `<img class="spy" data-key="s:${z}:${pi}:${seenS[pi]}" data-p="${pi}" data-b="-50%" src="${mimg('spy', G.players[pi].color)}" style="left:${px(cx)};top:${py(cy)}" alt="">`; });
   }
+  // zones espions cliquables quand il faut en choisir une
+  if (pending && pending.q.k === 'spyZone') pending.q.o.forEach((o, i) => { const b = SA[o.v] && SA[o.v].box; if (b) h += `<div class="szone" data-szi="${i}" style="left:${px(b[0])};top:${py(b[1])};width:${b[2] / S * 100}%;height:${b[3] / S * 100}%"><span>${esc(o.l)}</span></div>`; });
   // sièges
   for (const r in G.asm) G.asm[r].forEach((s, si) => { if (s.o !== null) h += `<img class="seatm" data-key="t:${G.round > 2 ? 3 : 1}:${r}:${si}:${s.o}" data-p="${s.o}" data-b="-50%" data-rot="${s.a || 0}" src="${mimg('seat', G.players[s.o].color)}" style="left:${px(s.x)};top:${py(s.y)};transform:translate(-50%,-50%) rotate(${s.a || 0}deg)" title="${esc(G.players[s.o].name)}" alt="">`; });
   // pistes
@@ -362,7 +365,7 @@ function fxTarget(type, p, d) {
   if (type === 'inc') return el(`[data-mk="inc:${p.i}"]`);
   if (type === 'res' && d.r === 'vp') return el(`[data-mk="vp:${p.i}"]`);
   if (type === 'res') return el(`#players .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
-  if (type === 'spy') { const pos = (G.round >= 3 && BOARD.spyZone3[d.z]) || BOARD.spyZone[d.z]; return boardPt(pos[0], pos[1] + 60); }
+  if (type === 'spy') { const b = spyArea()[d.z].box; return boardPt(b[0] + b[2] / 2, b[1] + b[3] / 2); }
   if (type === 'seat') { const sl = G.asm[d.r]; const xs = sl.map(s => s.x), ys = sl.map(s => s.y); return boardPt((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2); }
   if (type === 'contract') return el('#kA');
   return null;
@@ -424,6 +427,8 @@ function animateNew(b) {
   prevKeys = keys;
 }
 $('#board').addEventListener('click', ev => {
+  const sz = ev.target.closest('.szone');
+  if (sz && pending && pending.q.k === 'spyZone') return resolve(pending.q.o[+sz.dataset.szi].v);
   const rg = ev.target.closest('.reg');
   if (rg && pending && pending.q.k === 'seat') {
     const opts = pending.q.o.filter(o => o.v.r === rg.dataset.r);
