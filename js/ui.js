@@ -302,7 +302,6 @@ function renderBoard() {
   if (pending && pending.q.k === 'spyZone') {
     const [ox, oy] = OFF();
     h += `<svg class="szsvg" viewBox="${ox} ${oy} ${S} ${S}">${pending.q.o.map((o, i) => { const A = SA[o.v]; if (!A) return ''; const pts = []; for (let j = 0; j < A.poly.length; j += 2) pts.push(A.poly[j] + ',' + A.poly[j + 1]); return `<polygon class="szp" data-szi="${i}" points="${pts.join(' ')}"/>`; }).join('')}</svg>`;
-    pending.q.o.forEach((o, i) => { const A = SA[o.v]; if (A) { const ys = A.poly.filter((v, j) => j % 2), xs = A.poly.filter((v, j) => !(j % 2)); h += `<div class="szlab" data-szi="${i}" style="left:${px((Math.min(...xs) + Math.max(...xs)) / 2)};top:${py(Math.min(...ys))}">${esc(o.l)}</div>`; } });
   }
   // sièges
   for (const r in G.asm) G.asm[r].forEach((s, si) => { if (s.o !== null) h += `<img class="seatm" data-key="t:${G.round > 2 ? 3 : 1}:${r}:${si}:${s.o}" data-p="${s.o}" data-b="-50%" data-rot="${s.a || 0}" src="${mimg('seat', G.players[s.o].color)}" style="left:${px(s.x)};top:${py(s.y)};transform:translate(-50%,-50%) rotate(${s.a || 0}deg)" title="${esc(G.players[s.o].name)}" alt="">`; });
@@ -626,7 +625,7 @@ function nextHint(p, f) {
 
 const DOM_CORNER = { INV: 'tl', SCI: 'tr', INS: 'bl', ORF: 'br' };
 function domCorners() {
-  const R = 0.497, M = 0.008, HD = 0.034, RH = 0.03;
+  const R = 0.497, M = 0.008, HD = 0.034, RH = 0.039;
   let h = '';
   for (const f of FACS) {
     const c = DOM_CORNER[f], top = c[0] === 't', left = c[1] === 'l';
@@ -637,11 +636,11 @@ function domCorners() {
     rows.forEach((x, i) => {
       const y = yOf(i), yIn = top ? y + RH : y; // bord le plus proche du centre
       const dy = 0.5 - yIn, wmax = R - Math.sqrt(Math.max(0, R * R - dy * dy)) - M; // largeur libre jusqu'à l'arc
-      const n = x.em + x.spies, step = Math.max(0.25, Math.min(0.75, (wmax * 100 - 4 - 2.2) / Math.max(1, n - 1)));
+      const n = x.em + x.spies, step = Math.max(0.25, Math.min(0.95, (wmax * 100 - 5.2 - 2.9) / Math.max(1, n - 1)));
       let ic = '';
       for (let j = 0; j < x.em; j++) ic += `<img src="${mimg('em1', x.q.color)}" style="left:${j * step}cqw" alt="">`;
       for (let j = 0; j < x.spies; j++) ic += `<img class="sp" src="${mimg('spy', x.q.color)}" style="left:${(x.em + j) * step}cqw" alt="">`;
-      h += `<div class="domr ${c}" data-dk="${f}:${x.q.i}" style="${hx};top:${y * 100}%;height:${RH * 100}%;width:${wmax * 100}%" title="${esc(x.q.automa ? 'Automa' : x.q.name)} : force ${x.pts} (${x.em} émissaire${x.em > 1 ? 's' : ''}, ${x.spies} espion${x.spies > 1 ? 's' : ''})"><b style="color:${x.q.color}">${x.pts}</b><span class="stk" style="width:${(n - 1) * step + 2.2}cqw">${ic}</span></div>`;
+      h += `<div class="domr ${c}" data-dk="${f}:${x.q.i}" style="${hx};top:${y * 100}%;height:${RH * 100}%;width:${wmax * 100}%" title="${esc(x.q.automa ? 'Automa' : x.q.name)} : force ${x.pts} (${x.em} émissaire${x.em > 1 ? 's' : ''}, ${x.spies} espion${x.spies > 1 ? 's' : ''})"><b style="color:${x.q.color}">${x.pts}</b><span class="stk" style="width:${(n - 1) * step + 2.9}cqw">${ic}</span></div>`;
     });
   }
   return h;
