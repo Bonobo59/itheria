@@ -870,6 +870,8 @@ class Engine {
       const firsts = r.filter(x => x.rank === 1).map(x => x.p).sort((a, b) => order.indexOf(a) - order.indexOf(b));
       const seconds = r.filter(x => x.rank === 2).map(x => x.p);
       if (firsts.length) this.log(`Domination ${FAC_NAME[f]} : ${firsts.map(x => x.name).join(', ')} 1er${seconds.length ? ' ; ' + seconds.map(x => x.name).join(', ') + ' 2e' : ''}.`);
+      const prevAnim = this.anim, vis = !this.sim && this.io && this.io.onDom;
+      if (vis) { await this.io.onDom(f, list.map(x => ({ p: x.p, v: x.v, rank: (r.find(y => y.p === x.p) || {}).rank || 0 }))); this.anim = { zone: 'dom', f, i: 0 }; }
       for (const q of firsts) {
         if (q.automa) {
           if (f === 'INV') {
@@ -879,9 +881,10 @@ class Engine {
           continue;
         }
         await this.placeSeat(q, f);
-        if (G.round === 3) q.vp += 1;
+        if (G.round === 3) { q.vp += 1; await this.fx('res', q, { r: 'vp', k: 1 }); }
       }
       for (const q of seconds) if (!q.automa) await this.infUp(q, f, 1);
+      if (vis) { this.anim = prevAnim; await this.io.onZoneEnd(); }
     }
   }
   async phaseLoi() {
@@ -893,6 +896,7 @@ class Engine {
     const id = G.lawDeck[f].pop();
     G.nextLaw = id; G.lawHist.push(id);
     this.log(`Nouvelle loi (${FAC_NAME[f]}) : « ${LAWS[id].name} » — active à la manche suivante.`);
+    if (!this.sim && this.io && this.io.onLaw) await this.io.onLaw(id);
   }
   async phaseSoutien() {
     const G = this.G;
@@ -901,14 +905,17 @@ class Engine {
     for (const r of regs) {
       const list = this.P.map(q => ({ p: q, v: this.seatsIn(q, r) }));
       const rk = this.rank(list);
+      const prevAnim = this.anim, vis = !this.sim && this.io && this.io.onSupport;
+      if (vis) { await this.io.onSupport(r, list.map(x => { const k = rk.find(y => y.p === x.p); return { p: x.p, v: x.v, rank: k ? k.rank : 0, pts: k ? (pts[k.rank - 1] || 0) : 0 }; })); this.anim = { zone: 'reg', r, i: 0 }; }
       for (const x of rk) {
         const v = pts[x.rank - 1] || 0;
         if (!v) continue;
-        if (!x.p.automa) x.p.vp += v;
+        if (!x.p.automa) { x.p.vp += v; await this.fx('res', x.p, { r: 'vp', k: v }); }
         this.log(`Soutien ${this.regionName(r)} : ${x.p.name} ${x.rank}er/e → ${v} PV${x.p.automa ? ' (Automa : 0)' : ''}.`, x.p);
         const rem = Math.ceil(this.seatsIn(x.p, r) / 2);
         for (let i = 0; i < rem; i++) this.removeSeat(x.p, r);
       }
+      if (vis) { this.anim = prevAnim; await this.io.onZoneEnd(); }
     }
   }
   majValue(q, m) {

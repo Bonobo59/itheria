@@ -118,7 +118,7 @@ function showPay(p, q) {
     const ok = eNeed <= p.ether && a.used <= p.robot && d <= handN;
     let h = `<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Paiement de « ${esc(C[q.card].name)} »</div>`;
     h += `<div class="payw"><span class="line tot">Coût : ${IC.gold}<b>${gNeed}</b>${q.e ? ` ${IC.ether}<b>${eNeed}</b>` : ''}${a.used ? ` ${IC.robot}<b>${a.used}</b>` : ''}${a.used ? ` <span class="strike">(${q.g} or${q.e ? ', ' + q.e + ' éther' : ''})</span>` : ''}</span></div>`;
-    h += `<div class="payw"><span class="line">${IC.robot} Robots ${q.inv ? '(1 robot = −2 or, puis 2 robots = −1 éther)' : '(1 robot = −1 or)'} <button class="stp" id="rM" ${n > 0 ? '' : 'disabled'}>−</button><b>${a.used}</b><button class="stp" id="rP" ${n < maxN ? '' : 'disabled'}>+</button></span></div>`;
+    h += `<div class="payw"><span class="line">${IC.robot} Robots ${q.inv ? '(1 robot = −2 or, puis 2 robots = −1 éther)' : ''} <button class="stp" id="rM" ${n > 0 ? '' : 'disabled'}>−</button><b>${a.used}</b><button class="stp" id="rP" ${n < maxN ? '' : 'disabled'}>+</button></span></div>`;
     if (d) h += `<div class="note">Il manque ${d} or : ${d} carte${d > 1 ? 's' : ''} de votre main ser${d > 1 ? 'ont' : 'a'} défaussée${d > 1 ? 's' : ''} (1 or chacune).</div>`;
     h += `<div class="opts"><button class="opt" id="pOk" ${ok ? '' : 'disabled'}>Valider le paiement</button><button class="opt none" id="pNo">Annuler</button></div>`;
     setPrompt(h);
@@ -165,7 +165,7 @@ function renderAssets(me) {
   $('#tilesA').innerHTML = `<h4>Tuiles Révolte <small>${G.tiles.length}</small></h4><div class="agrid g3">${G.tiles.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-tile="${id}" class="${cls('tile', id)}${E.tileAccess(me, id) ? '' : ' off'}" alt="">`).join('')}</div>`;
   const deckPick = ps.k === 'river' && pending.q.o.some(o => o.v[0] === '_');
   $('#riverA').innerHTML = `<h4>Rivière <small>défausse ${G.discard.length}</small></h4><div class="rgrid"><div class="deckc"><img src="img/c/back.webp" data-deck="1" class="${deckPick ? 'pick' : ''}" alt="Pioche" title="Pioche"></div>${G.river.map((id, i) => `<div class="rc" style="grid-row:${Math.floor(i / 2) + 1};grid-column:${i % 2 + 2}"><img src="img/c/${id}.webp" data-zoom="img/c/${id}.webp" data-river="${id}" class="${cls('river', id)}" alt="${esc(C[id].name)}"></div>`).join('')}</div>`;
-  $('#kA').innerHTML = `<h4>Contrats <small>pioche ${G.kpile[G.round].length}</small></h4><div class="agrid g2">${G.kpub.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-k="${id}" class="${cls('contract', id)}" title="${esc(CONTRACT_TXT[id])}" alt="">`).join('')}</div>`;
+  $('#kA').innerHTML = `<h4>Contrats <small>pioche ${G.kpile[G.round].length}</small></h4><div class="agrid g3">${G.kpub.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-k="${id}" class="${cls('contract', id)}" title="${esc(CONTRACT_TXT[id])}" alt="">`).join('')}</div>`;
 }
 document.addEventListener('click', ev => {
   if (!pending) return;
@@ -237,7 +237,7 @@ function renderBoard() {
     for (const o of occ) {
       const pl = G.players[o.p];
       for (let j = 0; j < o.n; j++) {
-        let cx = x + w * 0.13 + i * w * 0.11, cy = y + hh * 0.62;
+        const tot = occ.reduce((a, b) => a + b.n, 0); let cx = x + w * (tot > 1 ? 0.03 + i * 0.13 : 0.13), cy = y + hh * 0.62;
         if (sp.dual) cx = o.side === sp.dual[0] ? x + w * 0.12 + j * w * 0.08 : x + w * 0.78 + j * w * 0.08;
         if (sp.inf) cx = x + w * 0.12 + (i % 8) * w * 0.1;
         h += `<img class="mee" data-key="e:${k}:${o.p}:${occ.indexOf(o)}:${j}" data-p="${o.p}" data-b="-62%" src="${mimg((i % 2) ? 'em2' : 'em1', pl.color)}" style="left:${px(cx)};top:${py(cy)}" alt="">`;
@@ -312,7 +312,7 @@ function animateMarkers(b, prev) {
       el.animate([{ transform: 'translate(-50%,-38%) scale(1)' }, { transform: 'translate(-50%,-38%) scale(1.9)', offset: .35 }, { transform: 'translate(-50%,-38%) scale(1)' }], { duration: 1000, easing: 'ease-in-out' });
       const [kind, pi, f] = el.dataset.mk.split(':');
       if (kind === 'inf') { const r = el.getBoundingClientRect(); floatText(r.left + r.width / 2, r.top - 4, '+1 influence ' + FAC_NAME[f], FAC_COL[f]); }
-      el.animate([{ boxShadow: '0 0 0 0 rgba(255,230,150,.9)' }, { boxShadow: '0 0 18px 8px rgba(255,230,150,.9)' }, { boxShadow: '0 0 0 0 rgba(255,230,150,0)' }], { duration: 1100 });
+      el.animate([{ filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.7))' }, { filter: 'drop-shadow(0 0 8px rgba(255,230,150,1)) drop-shadow(0 0 14px rgba(255,230,150,.8))' }, { filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.7))' }], { duration: 1100 });
     }
     if (o.v != null && el.dataset.v != null && +el.dataset.v > +o.v) {
       const r = el.getBoundingClientRect(); const isVp = el.dataset.mk.startsWith('vp');
@@ -362,6 +362,8 @@ io.onPlace = async (p, k) => {
   await sleep(1350 * spd());
 };
 function fxOrigin(anim) {
+  if (anim.zone === 'dom') { const pts = DOM_POLY[anim.f], b = $('#board').getBoundingClientRect(); return [b.left + pts.reduce((a, q) => a + q[0], 0) / pts.length / 1200 * b.width, b.top + pts.reduce((a, q) => a + q[1], 0) / pts.length / 1200 * b.height]; }
+  if (anim.zone === 'reg') { const [x0, y0, x1, y1] = regBox(anim.r), b = $('#board').getBoundingClientRect(); return [b.left + (x0 + x1) / 2400 * b.width, b.top + (y0 + y1) / 2400 * b.height]; }
   if (anim.zone === 'space') { const sp = E.spaces()[anim.space]; if (sp && sp.bb) return boardPt(sp.bb[0] + sp.bb[2] / 2, sp.bb[1] + sp.bb[3] / 2); }
   const r = stage.querySelector('img').getBoundingClientRect(), c = C[anim.card];
   let fx, fy;
@@ -566,6 +568,62 @@ function nextHint(p, f) {
   for (let l = p.inf[f] + 1; l <= 11; l++) { const b = TRACK[f][l]; if (b) return `<br><span style="color:var(--mute)">${l} : ${b === 'PW' ? PW_TXT[f][PW_LV[f].indexOf(l)] : esc(effLabel(b))}</span>`; }
   return '';
 }
+
+
+// ---------- fin de manche : zones entourées, une par une ----------
+const DOM_POLY = (() => {
+  const C = 600, R = 486, arc = (a0, a1) => { const out = [], n = 28; for (let i = 0; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; out.push([C + R * Math.cos(a), C + R * Math.sin(a)]); } return out; };
+  return {
+    INV: [...arc(-90, -177.7), [330, 582], [385, 425], [505, 418], [510, 375], [600, 372]],
+    SCI: [...arc(-90, -1.7), [880, 585], [810, 418], [700, 415], [690, 372], [600, 372]],
+    INS: [...arc(90, 178.6), [330, 592], [385, 612], [385, 780], [530, 780], [530, 912], [545, 925], [545, 1060], [600, 1060]],
+    ORF: [...arc(90, -0.9), [880, 592], [815, 612], [815, 780], [670, 780], [670, 912], [655, 925], [655, 1060], [600, 1060]],
+  };
+})();
+const ovz = document.createElement('div'); ovz.id = 'ovz'; document.body.appendChild(ovz);
+function zoneShow(shapeSvg, cx, cy, title, rows) {
+  const b = $('#board').getBoundingClientRect();
+  Object.assign(ovz.style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px', display: 'block' });
+  ovz.innerHTML = `<svg viewBox="0 0 1200 1200">${shapeSvg}</svg><div class="ovp" style="left:${cx / 12}%;top:${cy / 12}%"><h4>${title}</h4><table>${rows}</table></div>`;
+  ovz.querySelector('svg').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+  ovz.querySelector('.ovp').animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 450, delay: 350, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+const rowHtml = (p, v, extra) => `<tr><td><span class="fdot" style="background:${p.color}"></span>${esc(p.automa ? 'Automa' : p.name)}</td><td class="v">${v}</td><td class="pt">${extra || ''}</td></tr>`;
+io.onDom = async (f, list) => {
+  if (FAST()) return;
+  render();
+  const pts = DOM_POLY[f], cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+  const rows = list.slice().sort((a, b) => b.v - a.v).map(x => rowHtml(x.p, x.v, x.rank === 1 ? (G.round === 3 ? 'siège + 1 PV' : 'siège') : x.rank === 2 ? '+1 influence' : '')).join('');
+  zoneShow(`<polygon class="ovs" points="${pts.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}"/>`, cx, cy, `${facLogo(f)}Domination ${FAC_NAME[f]}<small>force</small>`, rows);
+  await sleep(2600 * spd());
+};
+function regBox(r) { const sl = G.asm[r], o = OFF(), k = 1200 / S; const xs = sl.map(s => (s.x - o[0]) * k), ys = sl.map(s => (s.y - o[1]) * k); return [Math.min(...xs) - 22, Math.min(...ys) - 22, Math.max(...xs) + 22, Math.max(...ys) + 22]; }
+io.onSupport = async (r, list) => {
+  if (FAST()) return;
+  render();
+  const [x0, y0, x1, y1] = regBox(r);
+  const rows = list.filter(x => x.v > 0).sort((a, b) => b.v - a.v).map(x => rowHtml(x.p, x.v + ' siège' + (x.v > 1 ? 's' : ''), x.pts ? '+' + x.pts + ' PV' : '')).join('') || '<tr><td>Aucun siège</td></tr>';
+  zoneShow(`<rect class="ovs" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="16"/>`, (x0 + x1) / 2, y0 - 70, `Soutien ${esc(E.regionName(r))}`, rows);
+  await sleep(2400 * spd());
+};
+io.onZoneEnd = async () => {
+  if (FAST()) { ovz.style.display = 'none'; return; }
+  render(); await sleep(500 * spd());
+  await ovz.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350 }).finished.catch(() => { });
+  ovz.style.display = 'none'; ovz.innerHTML = '';
+};
+io.onLaw = async (id) => {
+  if (FAST()) return;
+  render();
+  const im = document.createElement('img'); im.className = 'lawfly'; im.src = `img/c/law_${id}.webp`; document.body.appendChild(im);
+  const w = Math.min(420, innerWidth * 0.36);
+  Object.assign(im.style, { width: w + 'px', left: (innerWidth - w) / 2 + 'px', top: '18vh' });
+  await im.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
+  await sleep(2000);
+  const t = document.querySelector('#board .lawc'), a = im.getBoundingClientRect();
+  if (t && !RM()) { const r = t.getBoundingClientRect(); await im.animate([{ transform: 'none' }, { transform: `translate(${r.left + r.width / 2 - a.left - a.width / 2}px,${r.top + r.height / 2 - a.top - a.height / 2}px) scale(${r.width / a.width})` }], { duration: 900, easing: 'ease-in-out', fill: 'forwards' }).finished; }
+  im.remove(); render();
+};
 
 // ---------- zoom des cartes ----------
 let zoomT = null, zoomEl = null;
