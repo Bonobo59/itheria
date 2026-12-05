@@ -976,6 +976,7 @@ class Engine {
   async run() {
     const G = this.G;
     if (G.phase === 'setup') {
+      this.refillContracts(); // contrats visibles dès le choix de la main de départ
       for (const p of this.humans()) {
         for (let i = 0; i < 8; i++) this.drawDeck(p);
         const keep = await this.ask(p, { k: 'keep4', t: 'Choisissez 4 cartes à garder', o: p.hand.map(id => ({ l: C[id].name, v: id, img: 'img/c/' + id + '.webp' })), multi: 4 });
