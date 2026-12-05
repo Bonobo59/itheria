@@ -57,11 +57,14 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--ph', $('#
 function resolve(v) { const p = pending; pending = null; clearLegal(); setPrompt(`<div class="who" style="color:${p.p.color}">${esc(p.p.name)}</div><div class="t">…</div><div class="ticker" id="tick"></div>`); renderTicker(); p.res(v); render(); }
 
 // ---------- prompt ----------
-const facLogo = f => FACS.includes(f) ? `<img class="flogo" src="img/i/b_${f}.webp" alt="${FAC_NAME[f]}">` : `<span class="fdot" style="background:${FAC_COL[f] || '#888'}"></span>`;
+const facLogo = f => FACS.includes(f) ? `<img class="flogo" src="img/i/b_${f}.webp" alt="${FAC_NAME[f]}">` : f === 'L' ? facLogo('INV') + facLogo('INS') : f === 'R' ? facLogo('SCI') + facLogo('ORF') : '';
+// texte d'un choix : chaque nom de faction est précédé de son logo
+const labHtml = (l, skipLogo) => { let h = esc(l); if (!skipLogo) for (const f of FACS) h = h.split(FAC_NAME[f]).join(facLogo(f) + FAC_NAME[f]); return h; };
 function optHtml(o, i) {
-  const dot = o.f ? facLogo(o.f) : '';
-  if (o.img) return `<button class="opt img" data-i="${i}"><img src="${o.img}" alt="" data-zoom="${o.img}">${dot}${esc(o.l)}</button>`;
-  return `<button class="opt" data-i="${i}">${dot}${esc(o.l)}</button>`;
+  const named = FACS.some(f => String(o.l).includes(FAC_NAME[f]));
+  const lab = (named ? '' : (o.f ? facLogo(o.f) : '')) + labHtml(o.l);
+  if (o.img) return `<button class="opt img" data-i="${i}"><img src="${o.img}" alt="" data-zoom="${o.img}">${lab}</button>`;
+  return `<button class="opt" data-i="${i}">${lab}</button>`;
 }
 function showPrompt() {
   if (!pending) return;
@@ -184,22 +187,63 @@ function showAssetPick(p, q, where) {
 }
 let legalMap = {};
 function clearLegal() { legalMap = {}; document.querySelectorAll('.pill.legal,.pill.robot').forEach(x => x.classList.remove('legal', 'robot')); }
+let sellSel = null;
 function showTurn(p) {
+  sellSel = null;
   const pl = E.legalPlacements(p);
   legalMap = {};
   for (const m of pl) { (legalMap[m.k] = legalMap[m.k] || []).push(m); }
   const pers = E.personalOptions(p), free = E.freeActions(p);
-  let h = `<div class="who" style="color:${p.color}">À vous, ${esc(p.name)}</div><div class="t">Cliquez une case brillante du plateau pour y poser ${p.em ? 'vos émissaires (' + p.em + ' restants)' : '…'}, ou choisissez jusqu'à deux actions personnelles (tuiles Révolte achetables en surbrillance en bas à gauche, contrats à valider ci-dessous).</div>`;
-  h += `<div class="opts">`;
-  pers.forEach((a, i) => { if (a.t === 'tile') return; const img = 'img/t/' + p.ktr[a.i] + '.webp'; h += `<button class="opt img" data-p="${i}"><img src="${img}" alt="" data-zoom="${img}">${esc(a.l)}</button>`; });
-  free.forEach((a, i) => { h += `<button class="opt" data-f="${i}">${esc(a.l)}</button>`; });
-  h += `<button class="opt none" id="oPass">Passer (fin de manche pour vous)</button></div><div class="ticker" id="tick"></div>`;
+  let h = `<div class="who" style="color:${p.color}">À vous, ${esc(p.name)}</div><div class="t">Cliquez une case brillante du plateau pour y poser ${p.em ? 'vos émissaires (' + p.em + ' restants)' : '…'}.</div>`;
+  h += `<div class="opts tbar">`;
+  if (pers.length) h += `<button class="tbtn tb-pers" id="oPers">Actions personnelles <small>${pers.length}</small></button>`;
+  if (p.hand.length) h += `<button class="tbtn tb-sell" id="oSell">Vendre des cartes <small>1 or / carte</small></button>`;
+  free.forEach((a, i) => { h += `<button class="tbtn tb-free" data-f="${i}">${esc(a.l)}</button>`; });
+  h += `<button class="tbtn tb-pass" id="oPass">Passer <small>fin de manche pour vous</small></button></div><div class="ticker" id="tick"></div>`;
   setPrompt(h); renderTicker();
-  $('#prompt').querySelectorAll('[data-p]').forEach(b => b.onclick = () => resolve({ t: 'pers', a: pers[+b.dataset.p] }));
+  if ($('#oPers')) $('#oPers').onclick = () => showPers(p, pers);
+  if ($('#oSell')) $('#oSell').onclick = () => { sellSel = new Set(); showSell(p); };
   $('#prompt').querySelectorAll('[data-f]').forEach(b => b.onclick = () => resolve(free[+b.dataset.f]));
   $('#oPass').onclick = () => { if (p.em > 0 && !confirmBox('Passer ? Vous ne jouerez plus de la manche.')) return; resolve({ t: 'pass' }); };
   renderBoard();
 }
+function showPers(p, pers) {
+  let h = `<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Actions personnelles : validez un contrat ou achetez une tuile Révolte (jusqu'à deux actions).</div><div class="opts">`;
+  pers.forEach((a, i) => { const img = a.t === 'tile' ? 'img/t/' + a.id + '.webp' : 'img/t/' + p.ktr[a.i] + '.webp'; h += `<button class="opt img" data-p="${i}"><img src="${img}" alt="" data-zoom="${img}">${esc(a.l)}</button>`; });
+  h += `<button class="tbtn tb-back" id="oBack">Retour</button></div>`;
+  setPrompt(h);
+  $('#prompt').querySelectorAll('[data-p]').forEach(b => b.onclick = () => resolve({ t: 'pers', a: pers[+b.dataset.p] }));
+  $('#oBack').onclick = () => showTurn(p);
+}
+function showSell(p) {
+  const n = sellSel.size;
+  setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Vendre des cartes : cliquez dans « Votre main » les cartes à défausser (1 or chacune), puis validez.</div><div class="opts tbar"><button class="tbtn tb-sell" id="sOk" ${n ? '' : 'disabled'}>${n ? `Vendre ${n} carte${n > 1 ? 's' : ''} : +${n} or` : 'Aucune carte choisie'}</button><button class="tbtn tb-back" id="sNo">Annuler</button></div>`);
+  $('#sOk').onclick = () => { if (!sellSel.size) return; const hand = G.players[ME].hand, ids = [...sellSel].map(i => hand[i]); sellSel = null; resolve({ t: 'sell', ids }); };
+  $('#sNo').onclick = () => { sellSel = null; render(); showTurn(p); };
+  render();
+}
+io.onSell = async (p, ids) => {
+  if (FAST() || RM()) return;
+  const dst = document.querySelector('#riverA h4 small') || $('#riverA');
+  const d = dst.getBoundingClientRect(), from = [];
+  const imgs = p.i === ME ? [...document.querySelectorAll('#hand img[data-id]')] : [];
+  const used = new Set();
+  const flights = ids.map((id, k) => {
+    const el = imgs.find((e, j) => e.dataset.id === id && !used.has(j) && used.add(j));
+    const src = el || document.querySelector(`#players .pl[data-p="${p.i}"] .av`); if (!src) return null;
+    const r = src.getBoundingClientRect(); from.push([r.left + r.width / 2, r.top + r.height / 2]);
+    const c = document.createElement('img'); c.className = 'flycard'; c.src = 'img/c/' + cardImgId(id);
+    Object.assign(c.style, { left: r.left + 'px', top: r.top + 'px', width: (el ? r.width : 60) + 'px' }); document.body.appendChild(c);
+    if (el) el.style.visibility = 'hidden';
+    return c.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left - r.left}px,${d.top - r.top - 40}px) rotate(${12 - k * 6}deg) scale(.3)`, opacity: .2 }], { duration: 700, delay: k * 120, easing: 'ease-in', fill: 'forwards' }).finished.then(() => c.remove());
+  });
+  await Promise.all(flights.filter(Boolean));
+  const tgt = document.querySelector(`#players .pl[data-p="${p.i}"] [data-r="gold"]`);
+  from.forEach((o, k) => setTimeout(() => flyIcon(RES_ICON('gold'), o, tgt, 38), k * 140));
+  if (tgt) { const t = tgt.getBoundingClientRect(); setTimeout(() => floatText(t.left + t.width / 2, t.top, '+' + ids.length + ' or', '#ffe08a'), 700); }
+  await sleep(950 + ids.length * 140);
+};
+io.onSellEnd = async () => { if (!FAST()) render(); };
 function confirmBox(msg) { return window.__confirmed === msg ? true : (window.__confirmed = msg, setTimeout(() => { if (window.__confirmed === msg) window.__confirmed = null; }, 2500), toast(msg + ' — cliquez de nouveau pour confirmer.'), false); }
 function toast(m) { const t = $('#tip'); t.hidden = false; t.textContent = m; t.style.left = '50%'; t.style.top = '64px'; t.style.transform = 'translateX(-50%)'; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; t.style.transform = ''; }, 2600); }
 
@@ -230,7 +274,9 @@ function renderBoard() {
   for (const k in sps) {
     const sp = sps[k], [x, y, w, hh] = sp.bb;
     const lm = myTurn && legalMap[k];
-    const cls = lm ? (lm.some(m => !m.robots) ? 'legal' : 'robot') : '';
+    const cls = lm ? 'legal' : '';
+    const rob = lm && !lm.some(m => !m.robots) ? lm[0].robots : 0;
+    if (rob) h += `<div class="rbad" style="left:${px(x + (sp.pI ? w + 34 : w))};top:${py(y)}">−${rob}<img src="img/i/robot.webp" alt="robots"></div>`;
     h += `<div class="pill ${cls}${lastSpace === k ? ' last' : ''}" data-k="${k}" style="left:${px(x)};top:${py(y)};width:${(sp.pI ? w + 34 : w) / S * 100}%;height:${hh / S * 100}%"></div>`;
     const occ = G.occ[k] || [];
     let i = 0;
@@ -262,11 +308,14 @@ function renderBoard() {
   for (const r in G.asm) G.asm[r].forEach((s, si) => { if (s.o !== null) h += `<img class="seatm" data-key="t:${G.round > 2 ? 3 : 1}:${r}:${si}:${s.o}" data-p="${s.o}" data-b="-50%" data-rot="${s.a || 0}" src="${mimg('seat', G.players[s.o].color)}" style="left:${px(s.x)};top:${py(s.y)};transform:translate(-50%,-50%) rotate(${s.a || 0}deg)" title="${esc(G.players[s.o].name)}" alt="">`; });
   // pistes
   const hs = G.players.filter(q => !q.automa);
-  hs.forEach((q, qi) => {
-    const off = (qi - (hs.length - 1) / 2) * 26;
-    for (const f of FACS) { const [x, y] = polar(BOARD.infX[f][q.inf[f]], 1062 + off); h += `<div class="tok inf" data-mk="inf:${q.i}:${f}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : influence ${FAC_NAME[f]} ${q.inf[f]}"></div>`; }
-    { const [x, y] = polar(7200 - (2320 + q.inc * 117), 1168 + off * 0.8); h += `<div class="tok incm" data-mk="inc:${q.i}" data-v="${incomeValue(q.inc)}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : revenu ${incomeValue(q.inc)}"></div>`; }
-    { let xp = (420 + (q.vp - 5) * 118.9) % 7200; if (xp < 0) xp += 7200; const [x, y] = polar(7200 - xp, 1238 + off * 0.6); h += `<div class="tok vpm" data-mk="vp:${q.i}" data-v="${q.vp}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : ${q.vp} PV"><span>${q.vp}</span></div>`; }
+  // un jeton seul est centré sur sa case ; plusieurs jetons sur la même case forment une pile
+  const pile = keyOf => { const m = {}; hs.forEach(q => { const k = keyOf(q); (m[k] = m[k] || []).push(q.i); }); return q => { const a = m[keyOf(q)]; const k = a.indexOf(q.i), n = a.length; return n > 1 ? ((n - 1) / 2 - k) * 17 : 0; }; };
+  const pInf = {}; FACS.forEach(f => pInf[f] = pile(q => q.inf[f]));
+  const pInc = pile(q => q.inc), pVp = pile(q => q.vp);
+  hs.forEach(q => {
+    for (const f of FACS) { const [x, y] = polar(BOARD.infX[f][q.inf[f]], 1062); h += `<div class="tok inf" data-mk="inf:${q.i}:${f}" style="left:${px(x)};top:${py(y + pInf[f](q))};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : influence ${FAC_NAME[f]} ${q.inf[f]}"></div>`; }
+    { const [x, y] = polar(7200 - (2320 + q.inc * 117), 1168); h += `<div class="tok incm" data-mk="inc:${q.i}" data-v="${incomeValue(q.inc)}" style="left:${px(x)};top:${py(y + pInc(q))};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : revenu ${incomeValue(q.inc)}"></div>`; }
+    { let xp = (420 + (q.vp - 5) * 118.9) % 7200; if (xp < 0) xp += 7200; const [x, y] = polar(7200 - xp, 1238); h += `<div class="tok vpm" data-mk="vp:${q.i}" data-v="${q.vp}" style="left:${px(x)};top:${py(y + pVp(q))};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : ${q.vp} PV"><span>${q.vp}</span></div>`; }
   });
   // zones de l'Assemblée cliquables pour poser un siège
   if (pending && pending.q.k === 'seat') {
@@ -451,7 +500,7 @@ $('#board').addEventListener('click', ev => {
     const opts = pending.q.o.filter(o => o.v.r === rg.dataset.r);
     if (opts.length === 1) return resolve(opts[0].v);
     const q = pending.q, p = pending.p;
-    setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Quel siège dans la région ${esc(E.regionName(rg.dataset.r))} ?</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-j="${i}">${facLogo(o.f)}${esc(o.l)}</button>`).join('')}<button class="opt none" id="oBack">Retour</button></div>`);
+    setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Quel siège dans la région ${esc(E.regionName(rg.dataset.r))} ?</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-j="${i}">${facLogo(o.f)}${labHtml(o.l, true)}</button>`).join('')}<button class="opt none" id="oBack">Retour</button></div>`);
     $('#prompt').querySelectorAll('[data-j]').forEach(b => b.onclick = () => resolve(opts[+b.dataset.j].v));
     $('#oBack').onclick = () => showSeat(p, q);
     return;
@@ -462,7 +511,6 @@ $('#board').addEventListener('click', ev => {
   let cand = ms;
   if (sp.dual) { const r = el.getBoundingClientRect(); const side = (ev.clientX - r.left) < r.width / 2 ? sp.dual[0] : sp.dual[1]; const m2 = ms.filter(m => m.side === side); if (m2.length) cand = m2; }
   const m = cand.find(m => !m.robots) || cand[0];
-  if (m.robots && !confirmBox(`Case occupée : utiliser ${m.robots} robot${m.robots > 1 ? 's' : ''} ?`)) return;
   lastSpace = k;
   resolve({ t: 'board', k: m.k, side: m.side, robots: m.robots });
 });
@@ -501,7 +549,9 @@ function render() {
   const newIds = []; if (prevHand) { const pool = prevHand.slice(); for (const id of me.hand) { const k = pool.indexOf(id); if (k >= 0) pool.splice(k, 1); else newIds.push(id); } }
   prevHand = me.hand.slice();
   for (const id of newIds) arriving[id] = Date.now() + 800;
-  $('#me').innerHTML = `<h3>Votre main <small>${me.hand.length} carte${me.hand.length > 1 ? 's' : ''}</small></h3><div class="cards${choosing ? ' choosing' : ''}" id="hand">${me.hand.map(id => `<img src="img/c/${cardImgId(id)}" data-zoom="img/c/${cardImgId(id)}" data-id="${id}" class="${choosing && playable.has(id) ? 'play' : ''}" style="${arriving[id] > Date.now() ? 'opacity:0' : ''}" alt="${esc(C[id].name)}">`).join('') || '<span class="note">Aucune carte</span>'}</div>`;
+  const selling = sellSel && pending && pending.q.k === 'turn';
+  $('#me').innerHTML = `<h3>Votre main <small>${selling ? 'choisissez les cartes à vendre' : me.hand.length + ' carte' + (me.hand.length > 1 ? 's' : '')}</small></h3><div class="cards${choosing ? ' choosing' : ''}${selling ? ' keep sell' : ''}" id="hand">${me.hand.map((id, hi) => `<img src="img/c/${cardImgId(id)}" data-zoom="img/c/${cardImgId(id)}" data-id="${id}" data-hi="${hi}" class="${choosing && playable.has(id) ? 'play' : ''}${selling && sellSel.has(hi) ? ' sel' : ''}" style="${arriving[id] > Date.now() ? 'opacity:0' : ''}" alt="${esc(C[id].name)}">`).join('') || '<span class="note">Aucune carte</span>'}</div>`;
+  if (selling) $('#hand').onclick = ev => { const im = ev.target.closest('img[data-hi]'); if (!im) return; const i = +im.dataset.hi; if (sellSel.has(i)) sellSel.delete(i); else sellSel.add(i); showSell(pending.p); };
   if (!RM()) for (const id of newIds) {
     const to = document.querySelector(`#hand img[data-id="${id}"]`); const fr = srcRect[id] || deckRect; if (!to || !fr) continue;
     const t = to.getBoundingClientRect(); const cl = document.createElement('img'); cl.src = srcRect[id] ? 'img/c/' + cardImgId(id) : 'img/c/back.webp'; cl.className = 'flyc';

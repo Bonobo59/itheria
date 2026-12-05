@@ -752,6 +752,7 @@ class Engine {
       const mv = await this.ask(p, { k: 'turn', t: 'À vous de jouer', p: p.i });
       if (!mv || mv.t === 'pass') { p.passed = true; this.log(`${p.name} passe.`, p); return; }
       if (mv.t === 'free') { await this.doFree(p, mv.w); continue; }
+      if (mv.t === 'sell') { await this.sellCards(p, mv.ids || []); continue; }
       if (mv.t === 'board') { await this.boardAction(p, mv); return; }
       if (mv.t === 'pers') {
         await this.doPersonal(p, mv.a);
@@ -763,6 +764,15 @@ class Engine {
         return;
       }
     }
+  }
+  async sellCards(p, ids) { // défausser des cartes de sa main : 1 or chacune
+    ids = ids.filter(id => p.hand.includes(id));
+    if (!ids.length) return;
+    if (!this.sim && this.io && this.io.onSell) await this.io.onSell(p, ids);
+    for (const id of ids) { p.hand.splice(p.hand.indexOf(id), 1); this.G.discard.push(id); }
+    p.gold += ids.length;
+    this.log(`${p.name} défausse ${ids.length} carte${ids.length > 1 ? 's' : ''} pour ${ids.length} or.`, p);
+    if (!this.sim && this.io && this.io.onSellEnd) await this.io.onSellEnd(p, ids);
   }
   async doPersonal(p, a) {
     if (a.t === 'tile') await this.buyTile(p, a.id, 0);
