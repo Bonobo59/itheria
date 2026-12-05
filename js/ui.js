@@ -256,7 +256,7 @@ function renderBoard() {
   if (pending && pending.q.k === 'spyZone') {
     const [ox, oy] = OFF();
     h += `<svg class="szsvg" viewBox="${ox} ${oy} ${S} ${S}">${pending.q.o.map((o, i) => { const A = SA[o.v]; if (!A) return ''; const pts = []; for (let j = 0; j < A.poly.length; j += 2) pts.push(A.poly[j] + ',' + A.poly[j + 1]); return `<polygon class="szp" data-szi="${i}" points="${pts.join(' ')}"/>`; }).join('')}</svg>`;
-    pending.q.o.forEach((o, i) => { const A = SA[o.v]; if (A) { const ys = A.poly.filter((v, j) => j % 2), xs = A.poly.filter((v, j) => !(j % 2)); h += `<div class="szlab" data-szi="${i}" style="left:${px((Math.min(...xs) + Math.max(...xs)) / 2)};top:${py(Math.min(...ys))}">${esc(o.l)}</div>`; } });
+    pending.q.o.forEach((o, i) => { const A = SA[o.v]; if (A) { const ys = A.poly.filter((v, j) => j % 2), xs = A.poly.filter((v, j) => !(j % 2)); h += `<div class="szlab" data-szi="${i}" style="left:${px((Math.min(...xs) + Math.max(...xs)) / 2)};top:${py(Math.min(...ys))}">${facLogo(o.v)}${esc(o.l)}</div>`; } });
   }
   // sièges
   for (const r in G.asm) G.asm[r].forEach((s, si) => { if (s.o !== null) h += `<img class="seatm" data-key="t:${G.round > 2 ? 3 : 1}:${r}:${si}:${s.o}" data-p="${s.o}" data-b="-50%" data-rot="${s.a || 0}" src="${mimg('seat', G.players[s.o].color)}" style="left:${px(s.x)};top:${py(s.y)};transform:translate(-50%,-50%) rotate(${s.a || 0}deg)" title="${esc(G.players[s.o].name)}" alt="">`; });
