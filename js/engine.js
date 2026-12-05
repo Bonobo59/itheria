@@ -945,7 +945,7 @@ class Engine {
       const rk = this.rank(list);
       for (const x of rk) {
         let v = x.rank === 1 ? 3 : x.rank === 2 ? 1 : 0;
-        if (G.automa && m !== 'PERM') { const th = MAJ[m].t2[G.round === 2 ? 0 : 1]; if (this.majValue(x.p, m) < th) v = 0; }
+        if (G.automa) { const th = m === 'PERM' ? 5 : MAJ[m].t2[G.round === 2 ? 0 : 1]; if (this.majValue(x.p, m) < th) v = 0; }
         if (v) { x.p.vp += v; this.log(`Majorité « ${m === 'PERM' ? 'tuile permanente' : MAJ[m].txt} » : ${x.p.name} +${v} PV.`, x.p); }
       }
     }

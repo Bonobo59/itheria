@@ -649,7 +649,7 @@ function majInfo(m, rd, x, big, z) {
   const list = hs.map(q => ({ q, p: q, v: E.majValue(q, m) })).sort((a, b) => b.v - a.v);
   const rk = new Map(E.rank(list).map(x => [x.p, x.rank]));
   const rows = list.map(o => { const rank = rk.get(o.q) || '–'; const pts = rank === 1 ? 3 : rank === 2 ? 1 : 0; return `<tr><td class="rk">${rank}</td><td><span class="fdot" style="background:${o.q.color}"></span>${esc(o.q.name)}${o.q.i === ME ? ' <small>(vous)</small>' : ''}</td><td class="v">${o.v}</td><td class="pt">${pts ? '+' + pts + ' PV' : ''}</td></tr>`; }).join('');
-  const M = m === 'PERM' ? { txt: 'Tuile permanente : ' + ({ L: 'tuiles Révolte possédées (camp Invisibles / Insurgés majoritaire)', R: 'contrats validés (camp Scientistes / Orfèvres majoritaire)', X: 'tuiles Révolte + contrats validés (selon le camp majoritaire de l\u2019Assemblée en manche III)' })[E.permSide()] } : MAJ[m];
+  const M = m === 'PERM' ? { txt: 'Tuile permanente : ' + ({ L: 'tuiles Révolte possédées (camp Invisibles / Insurgés majoritaire)', R: 'contrats validés (camp Scientistes / Orfèvres majoritaire)', X: 'tuiles Révolte + contrats validés (selon le camp majoritaire de l\u2019Assemblée en manche III)' })[E.permSide()], t2: [5, 5] } : MAJ[m];
   const th = G.automa && M.t2 ? `<p class="th">À 2 joueurs : il faut au moins ${M.t2[rd === 2 ? 0 : 1]} pour marquer.</p>` : '';
   zi.innerHTML = `<h4>${esc(M.txt)}</h4><p class="when">Décomptée en fin de manche ${rd === 2 ? 'II' : 'III'} · 1er : 3 PV · 2e : 1 PV</p><table>${rows}</table>${th}<p class="note">Classement actuel. Égalité : même rang ; à 0, on ne marque rien.</p>`;
   zi.style.width = big + 'px'; zi.style.left = x + 'px'; zi.style.display = 'block';
