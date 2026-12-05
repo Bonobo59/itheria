@@ -1,0 +1,589 @@
+// ITHERIA — interface
+'use strict';
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let E = null, G = null, ME = 0, SPEED = 700, pending = null, lastSpace = null;
+const settings = { n: 3, color: PCOLORS[0].c, name: 'Rémi' };
+
+// ---------- menu ----------
+function initMenu() {
+  const cw = $('#mCol');
+  cw.innerHTML = PCOLORS.map((c, i) => `<button class="sw${i === 0 ? ' on' : ''}" data-c="${c.c}" title="${c.name}" style="background:${c.c}"></button>`).join('');
+  cw.onclick = ev => { const b = ev.target.closest('.sw'); if (!b) return; settings.color = b.dataset.c; cw.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b)); };
+  $('#mN').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; settings.n = +b.dataset.n; $('#mN').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+  $('#mSpd').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; SPEED = +b.dataset.s; $('#mSpd').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+  try { const n = localStorage.getItem('itheria.name'); if (n) $('#mName').value = n; } catch (e) { }
+  $('#mGo').onclick = start;
+}
+const AI_NAMES = ['Ghost', 'Sigfried', 'Viktor', 'Elsa', 'Igor', 'Vander'];
+function start() {
+  settings.name = ($('#mName').value || 'Vous').trim().slice(0, 16);
+  try { localStorage.setItem('itheria.name', settings.name); } catch (e) { }
+  const others = PCOLORS.filter(c => c.c !== settings.color);
+  const names = AI_NAMES.slice().sort(() => Math.random() - 0.5);
+  const players = [{ name: settings.name, color: settings.color, ai: false }];
+  for (let i = 1; i < settings.n; i++) players.push({ name: names[i], color: others[i - 1].c, ai: true });
+  G = Engine.newGame({ players });
+  G.first = Math.floor(Math.random() * settings.n);
+  ME = 0;
+  E = new Engine(G, io);
+  $('#menu').hidden = true; $('#app').hidden = false;
+  render();
+  E.run().catch(err => { console.error(err); setPrompt(`<div class="t">Erreur : ${esc(err.message)}</div>`); });
+}
+
+// ---------- io pour le moteur ----------
+const localAsk = (p, q) => new Promise(res => { pending = { p, q, res }; render(); showPrompt(); });
+const FAST = () => !!(window.NETG && window.NETG.catchup);
+const io = {
+  ask(p, q) { return window.NETG && window.netAsk ? window.netAsk(p, q, localAsk) : localAsk(p, q); },
+  onLog(msg, p) { ticker.unshift(msg); ticker.length = 4; if (!pending) renderTicker(); },
+  async onTurn(p) { render(); if (FAST()) return; if (p.ai || p.automa) { setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">réfléchit…</div><div class="ticker" id="tick"></div>`); renderTicker(); await sleep(SPEED); } },
+  async onPhase(ph) { render(); if (FAST()) return; setPrompt(`<div class="who">Manche ${ROMAN[G.round]} — ${PHASE_NAME[ph]}</div><div class="ticker" id="tick"></div>`); renderTicker(); await sleep(Math.min(900, SPEED + 200)); },
+  refresh() { render(); },
+  onCardPlayed() { },
+  onEnd(res) { render(); endModal(res); },
+};
+const ticker = [];
+function renderTicker() { const t = $('#tick'); if (t) t.innerHTML = ticker.map(m => `<div>${esc(m)}</div>`).join(''); }
+function setPrompt(h) {
+  const el = $('#prompt'); el.innerHTML = h;
+  const w = el.querySelector(':scope>.who'), t = el.querySelector(':scope>.t');
+  if (w || t) { const d = document.createElement('div'); d.className = 'inner'; el.insertBefore(d, el.firstChild); if (w) d.appendChild(w); if (t) d.appendChild(t); }
+}
+new ResizeObserver(() => document.documentElement.style.setProperty('--ph', $('#prompt').offsetHeight + 'px')).observe($('#prompt'));
+function resolve(v) { const p = pending; pending = null; clearLegal(); setPrompt(`<div class="who" style="color:${p.p.color}">${esc(p.p.name)}</div><div class="t">…</div><div class="ticker" id="tick"></div>`); renderTicker(); p.res(v); render(); }
+
+// ---------- prompt ----------
+function optHtml(o, i) {
+  const dot = o.f ? `<span class="fdot" style="background:${FAC_COL[o.f]}"></span>` : '';
+  if (o.img) return `<button class="opt img" data-i="${i}"><img src="${o.img}" alt="" data-zoom="${o.img}">${dot}${esc(o.l)}</button>`;
+  return `<button class="opt" data-i="${i}">${dot}${esc(o.l)}</button>`;
+}
+function showPrompt() {
+  if (!pending) return;
+  const { p, q } = pending;
+  if (q.k === 'turn') return showTurn(p);
+  if (q.k === 'card') return showCardChoice(p, q);
+  if (q.k === 'keep4') return showKeep(p, q);
+  if (q.k === 'pers2') {
+    const vo = q.o.map((o, i) => [o, i]).filter(([o]) => o.v.t !== 'tile');
+    setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)} Cliquez une tuile Révolte en surbrillance ou un contrat à valider.</div><div class="opts">${vo.map(([o, i]) => optHtml(o, i)).join('')}<button class="opt none" id="oNone">${esc(q.none)}</button></div>`);
+    $('#prompt').querySelectorAll('.opt[data-i]').forEach(b => b.onclick = () => resolve(q.o[+b.dataset.i].v));
+    $('#oNone').onclick = () => resolve(null); render(); return;
+  }
+  if (q.k === 'seat') return showSeat(p, q);
+  if (q.k === 'river') return showAssetPick(p, q, 'une carte de la rivière ou la pioche');
+  if (q.k === 'tile') return showAssetPick(p, q, 'une tuile Révolte');
+  if (q.k === 'contract' && q.o.every(o => G.kpub.includes(o.v))) return showAssetPick(p, q, 'un contrat');
+  if (q.k === 'payW') return showPay(p, q);
+  if (q.k === 'boost' && stage.style.display === 'block') return showBoost(p, q);
+  let h = `<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)}</div>`;
+  if (q.multi) {
+    h += `<div class="opts">${q.o.map(optHtml).join('')}</div><div class="opts" style="margin-top:8px"><button class="opt" id="mOk"></button></div>`;
+    setPrompt(h);
+    const sel = new Set();
+    const upd = () => { const need = q.multi > 0 ? q.multi : null; const b = $('#mOk'); b.textContent = need ? `Valider (${sel.size}/${need})` : `Valider (${sel.size} sélectionnée${sel.size > 1 ? 's' : ''})`; b.disabled = need && sel.size !== need; };
+    $('#prompt').querySelectorAll('.opt[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (sel.has(i)) sel.delete(i); else { if (q.multi > 0 && sel.size >= q.multi) return; sel.add(i); } b.classList.toggle('sel', sel.has(i)); upd(); });
+    $('#mOk').onclick = () => { if (q.multi > 0 && sel.size !== q.multi) return; resolve([...sel].map(i => q.o[i].v)); };
+    upd(); return;
+  }
+  h += `<div class="opts">${q.o.map(optHtml).join('')}${q.opt ? `<button class="opt none" id="oNone">${esc(q.none || 'Passer')}</button>` : ''}</div>`;
+  if (q.card) h += `<div class="cards" style="margin-top:8px"><img src="img/c/${cardImgId(q.card)}" data-zoom="img/c/${cardImgId(q.card)}" alt=""></div>`;
+  setPrompt(h);
+  $('#prompt').querySelectorAll('.opt[data-i]').forEach(b => b.onclick = () => resolve(q.o[+b.dataset.i].v));
+  if (q.opt) $('#oNone').onclick = () => resolve(null);
+}
+
+function showCardChoice(p, q) {
+  setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)} — cliquez une carte en surbrillance dans votre main.</div><div class="opts"><button class="opt none" id="oNone">${esc(q.none || 'Ne pas jouer')}</button></div>`);
+  $('#oNone').onclick = () => resolve(null);
+  render();
+  const hand = $('#hand'); if (hand) hand.scrollIntoView({ block: 'nearest' });
+}
+function showPay(p, q) {
+  const per = q.inv ? 2 : 1;
+  let n = 0;
+  const handN = p.hand.filter(x => x !== q.card).length;
+  const maxN = Math.min(p.robot, Math.ceil(q.g / per) + 2 * q.e);
+  const alloc = k => { const r = Math.min(k, Math.ceil(q.g / per)); let rest = k - r; const re = q.inv ? Math.min(q.e, Math.floor(rest / 2)) : 0; return { r, re, used: r + 2 * re }; };
+  const draw = () => {
+    const a = alloc(n);
+    const gNeed = Math.max(0, q.g - a.r * per), eNeed = q.e - a.re;
+    const d = Math.max(0, gNeed - p.gold);
+    const ok = eNeed <= p.ether && a.used <= p.robot && d <= handN;
+    let h = `<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Paiement de « ${esc(C[q.card].name)} »</div>`;
+    h += `<div class="payw"><span class="line tot">Coût : ${IC.gold}<b>${gNeed}</b>${q.e ? ` ${IC.ether}<b>${eNeed}</b>` : ''}${a.used ? ` ${IC.robot}<b>${a.used}</b>` : ''}${a.used ? ` <span class="strike">(${q.g} or${q.e ? ', ' + q.e + ' éther' : ''})</span>` : ''}</span></div>`;
+    h += `<div class="payw"><span class="line">${IC.robot} Robots ${q.inv ? '(1 robot = −2 or, puis 2 robots = −1 éther)' : '(1 robot = −1 or)'} <button class="stp" id="rM" ${n > 0 ? '' : 'disabled'}>−</button><b>${a.used}</b><button class="stp" id="rP" ${n < maxN ? '' : 'disabled'}>+</button></span></div>`;
+    if (d) h += `<div class="note">Il manque ${d} or : ${d} carte${d > 1 ? 's' : ''} de votre main ser${d > 1 ? 'ont' : 'a'} défaussée${d > 1 ? 's' : ''} (1 or chacune).</div>`;
+    h += `<div class="opts"><button class="opt" id="pOk" ${ok ? '' : 'disabled'}>Valider le paiement</button><button class="opt none" id="pNo">Annuler</button></div>`;
+    setPrompt(h);
+    $('#rM').onclick = () => { n = Math.max(0, n - 1); while (n > 0 && alloc(n).used === alloc(n - 1).used) n--; draw(); };
+    $('#rP').onclick = () => { const cur = alloc(n).used; let k = n + 1; while (k <= maxN && alloc(k).used === cur) k++; if (k <= maxN) n = k; draw(); };
+    $('#pOk').onclick = () => { if (!ok) return; resolve({ g: gNeed - d, r: a.r, re: a.re, e: eNeed, d, robots: a.used }); };
+    $('#pNo').onclick = () => resolve(null);
+  };
+  draw();
+}
+function cardImgId(id) { return id[0] === 'S' ? id + 'a.webp' : id + '.webp'; }
+
+function showKeep(p, q) {
+  setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Main de départ : cliquez 4 cartes à garder dans « Votre main », puis validez.</div>`);
+  keepSel = new Set(); render();
+  $('#me').scrollIntoView({ block: 'nearest' });
+}
+let keepSel = null;
+function showSeat(p, q) {
+  setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)} Cliquez une zone de l'Assemblée en surbrillance.</div><div class="opts">${q.o.map(optHtml).join('')}</div>`);
+  $('#prompt').querySelectorAll('.opt[data-i]').forEach(b => b.onclick = () => resolve(q.o[+b.dataset.i].v));
+  renderBoard();
+}
+
+// ---------- éléments autour du plateau ----------
+function pickSet() {
+  if (!pending) return { k: null, vals: new Set() };
+  const q = pending.q;
+  if (q.k === 'pers2') return { k: 'turnTile', vals: new Set(q.o.filter(o => o.v.t === 'tile').map(o => o.v.id)) };
+  if (q.k === 'turn') return { k: 'turnTile', vals: new Set(E.personalOptions(pending.p).filter(a => a.t === 'tile').map(a => a.id)) };
+  if (q.k === 'river' || q.k === 'tile' || (q.k === 'contract' && q.o.every(o => G.kpub.includes(o.v)))) return { k: q.k, vals: new Set(q.o.map(o => o.v)) };
+  return { k: null, vals: new Set() };
+}
+function renderAssets(me) {
+  const ps = pickSet();
+  const cls = (k, v) => ps.k && (ps.k === k || (k === 'tile' && ps.k === 'turnTile')) && ps.vals.has(v) ? 'pick' : '';
+  $('#majA').innerHTML = `<h4>Majorités</h4><div class="agrid g2">${G.maj2.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" alt="">Manche II</figure>`).join('')}${G.maj3.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" alt="">Manche III</figure>`).join('')}<figure title="Tuile permanente (manche III) : contrats validés ou tuiles Révolte selon le camp majoritaire">+ tuile permanente (III)</figure></div>`;
+  $('#tilesA').innerHTML = `<h4>Tuiles Révolte <small>${G.tiles.length}</small></h4><div class="agrid g3">${G.tiles.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-tile="${id}" class="${cls('tile', id)}${E.tileAccess(me, id) ? '' : ' off'}" alt="">`).join('')}</div>`;
+  const deckPick = ps.k === 'river' && pending.q.o.some(o => o.v[0] === '_');
+  $('#riverA').innerHTML = `<h4>Rivière <small>défausse ${G.discard.length}</small></h4><div class="agrid g2">${G.river.map(id => `<img src="img/c/${id}.webp" data-zoom="img/c/${id}.webp" data-river="${id}" class="${cls('river', id)}" alt="${esc(C[id].name)}">`).join('')}<div class="deckc"><img src="img/c/back.webp" data-deck="1" class="${deckPick ? 'pick' : ''}" alt="Pioche"></div></div>`;
+  $('#kA').innerHTML = `<h4>Contrats <small>pioche ${G.kpile[G.round].length}</small></h4><div class="agrid g2">${G.kpub.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-k="${id}" class="${cls('contract', id)}" title="${esc(CONTRACT_TXT[id])}" alt="">`).join('')}</div>`;
+}
+document.addEventListener('click', ev => {
+  if (!pending) return;
+  const el = ev.target.closest('#boardWrap .pick'); if (!el) return;
+  const q = pending.q;
+  if (q.k === 'pers2' && el.dataset.tile) { const o = q.o.find(o => o.v.t === 'tile' && o.v.id === el.dataset.tile); if (o) resolve(o.v); return; }
+  if (q.k === 'turn' && el.dataset.tile) { const a = E.personalOptions(pending.p).find(a => a.t === 'tile' && a.id === el.dataset.tile); if (a) resolve({ t: 'pers', a }); return; }
+  if (el.dataset.deck) { const o = q.o.find(o => String(o.v)[0] === '_'); if (o) resolve(o.v); return; }
+  const v = el.dataset.river || el.dataset.tile || el.dataset.k;
+  if (v && q.o.some(o => o.v === v)) resolve(v);
+});
+function showAssetPick(p, q, where) {
+  setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)} — cliquez ${where} en surbrillance autour du plateau.</div>${q.opt ? `<div class="opts"><button class="opt none" id="oNone">${esc(q.none || 'Passer')}</button></div>` : ''}`);
+  if (q.opt) $('#oNone').onclick = () => resolve(null);
+  render();
+}
+let legalMap = {};
+function clearLegal() { legalMap = {}; document.querySelectorAll('.pill.legal,.pill.robot').forEach(x => x.classList.remove('legal', 'robot')); }
+function showTurn(p) {
+  const pl = E.legalPlacements(p);
+  legalMap = {};
+  for (const m of pl) { (legalMap[m.k] = legalMap[m.k] || []).push(m); }
+  const pers = E.personalOptions(p), free = E.freeActions(p);
+  let h = `<div class="who" style="color:${p.color}">À vous, ${esc(p.name)}</div><div class="t">Cliquez une case brillante du plateau pour y poser ${p.em ? 'vos émissaires (' + p.em + ' restants)' : '…'}, ou choisissez jusqu'à deux actions personnelles (tuiles Révolte achetables en surbrillance en bas à gauche, contrats à valider ci-dessous).</div>`;
+  h += `<div class="opts">`;
+  pers.forEach((a, i) => { if (a.t === 'tile') return; const img = 'img/t/' + p.ktr[a.i] + '.webp'; h += `<button class="opt img" data-p="${i}"><img src="${img}" alt="" data-zoom="${img}">${esc(a.l)}</button>`; });
+  free.forEach((a, i) => { h += `<button class="opt" data-f="${i}">${esc(a.l)}</button>`; });
+  h += `<button class="opt none" id="oPass">Passer (fin de manche pour vous)</button></div><div class="ticker" id="tick"></div>`;
+  setPrompt(h); renderTicker();
+  $('#prompt').querySelectorAll('[data-p]').forEach(b => b.onclick = () => resolve({ t: 'pers', a: pers[+b.dataset.p] }));
+  $('#prompt').querySelectorAll('[data-f]').forEach(b => b.onclick = () => resolve(free[+b.dataset.f]));
+  $('#oPass').onclick = () => { if (p.em > 0 && !confirmBox('Passer ? Vous ne jouerez plus de la manche.')) return; resolve({ t: 'pass' }); };
+  renderBoard();
+}
+function confirmBox(msg) { return window.__confirmed === msg ? true : (window.__confirmed = msg, setTimeout(() => { if (window.__confirmed === msg) window.__confirmed = null; }, 2500), toast(msg + ' — cliquez de nouveau pour confirmer.'), false); }
+function toast(m) { const t = $('#tip'); t.hidden = false; t.textContent = m; t.style.left = '50%'; t.style.top = '64px'; t.style.transform = 'translateX(-50%)'; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; t.style.transform = ''; }, 2600); }
+
+// ---------- plateau ----------
+const S = BOARD.size;
+const OFF = () => (G && G.bk === '4') ? BOARD.off4 : BOARD.off;
+const px = (x) => ((x - OFF()[0]) / S * 100) + '%';
+const py = (y) => ((y - OFF()[1]) / S * 100) + '%';
+function polar(raw, r) { const a = (90 + raw * 0.05) * Math.PI / 180; return [OFF()[0] + S / 2 + r * Math.cos(a), OFF()[1] + S / 2 + r * Math.sin(a)]; }
+const MEE = c => `<svg viewBox="0 0 40 50" class="mee-s"><path d="M20 2a8 8 0 1 1 0 16a8 8 0 1 1 0-16zM8 22h24c5 0 7 4 6 8l-4 6v12H6V36l-4-6c-1-4 1-8 6-8z" fill="${c}" stroke="#120a12" stroke-width="2.5"/></svg>`;
+const SPY = c => `<svg viewBox="0 0 40 50"><path d="M20 2c4 0 6 6 9 16l9 26c1 3-1 5-4 5H6c-3 0-5-2-4-5l9-26C14 8 16 2 20 2z" fill="${c}" stroke="#120a12" stroke-width="3"/><circle cx="20" cy="22" r="4" fill="#120a12"/></svg>`;
+const mimg = (k, c) => `img/m/${k}_${c.slice(1)}.webp`;
+function renderBoard() {
+  if (!G) return;
+  const b = $('#board');
+  const img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + '.webp';
+  b.style.backgroundImage = `url(${img})`;
+  const sps = E.spaces();
+  let h = '';
+  const myTurn = pending && pending.q.k === 'turn';
+  for (const k in sps) {
+    const sp = sps[k], [x, y, w, hh] = sp.bb;
+    const lm = myTurn && legalMap[k];
+    const cls = lm ? (lm.some(m => !m.robots) ? 'legal' : 'robot') : '';
+    h += `<div class="pill ${cls}${lastSpace === k ? ' last' : ''}" data-k="${k}" style="left:${px(x)};top:${py(y)};width:${w / S * 100}%;height:${hh / S * 100}%"></div>`;
+    const occ = G.occ[k] || [];
+    let i = 0;
+    for (const o of occ) {
+      const pl = G.players[o.p];
+      for (let j = 0; j < o.n; j++) {
+        let cx = x + w * 0.22 + i * w * 0.13, cy = y + hh * 0.62;
+        if (sp.dual) cx = o.side === sp.dual[0] ? x + w * 0.12 + j * w * 0.08 : x + w * 0.78 + j * w * 0.08;
+        if (sp.inf) cx = x + w * 0.12 + (i % 8) * w * 0.1;
+        h += `<img class="mee" data-key="e:${k}:${o.p}:${occ.indexOf(o)}:${j}" data-p="${o.p}" data-b="-62%" src="${mimg((i % 2) ? 'em2' : 'em1', pl.color)}" style="left:${px(cx)};top:${py(cy)}" alt="">`;
+        i++;
+      }
+    }
+    if (G.reserve[k] != null) h += `<div class="coin" style="left:${px(x + w * 0.5)};top:${py(y)}" title="Réservée par ${esc(G.players[G.reserve[k]].name)}"></div>`;
+  }
+  // espions
+  for (const z of ['SCI', 'ORF', 'INS']) {
+    const pos = (G.round >= 3 && BOARD.spyZone3[z]) || BOARD.spyZone[z];
+    const seenS = {};
+    G.spies[z].forEach((pi, j) => { seenS[pi] = (seenS[pi] || 0) + 1; const cx = pos[0] - 60 + (j % 4) * 40, cy = pos[1] + 90 + Math.floor(j / 4) * 55; h += `<img class="spy" data-key="s:${z}:${pi}:${seenS[pi]}" data-p="${pi}" data-b="-80%" src="${mimg('spy', G.players[pi].color)}" style="left:${px(cx)};top:${py(cy)}" alt="">`; });
+  }
+  // sièges
+  for (const r in G.asm) G.asm[r].forEach((s, si) => { if (s.o !== null) h += `<img class="seatm" data-key="t:${G.round > 2 ? 3 : 1}:${r}:${si}:${s.o}" data-p="${s.o}" data-b="-50%" src="${mimg('seat', G.players[s.o].color)}" style="left:${px(s.x)};top:${py(s.y)}" title="${esc(G.players[s.o].name)}" alt="">`; });
+  // pistes
+  const hs = G.players.filter(q => !q.automa);
+  hs.forEach((q, qi) => {
+    const off = (qi - (hs.length - 1) / 2) * 26;
+    for (const f of FACS) { const [x, y] = polar(BOARD.infX[f][q.inf[f]], 1062 + off); h += `<div class="tok inf" data-mk="inf:${q.i}:${f}" style="left:${px(x)};top:${py(y)};--c:${q.color}" title="${esc(q.name)} : influence ${FAC_NAME[f]} ${q.inf[f]}"></div>`; }
+    { const [x, y] = polar(7200 - (2320 + q.inc * 117), 1168 + off * 0.8); h += `<div class="tok incm" data-mk="inc:${q.i}" data-v="${incomeValue(q.inc)}" style="left:${px(x)};top:${py(y)};--c:${q.color}" title="${esc(q.name)} : revenu ${incomeValue(q.inc)}"></div>`; }
+    { let xp = (420 + (q.vp - 5) * 118.9) % 7200; if (xp < 0) xp += 7200; const [x, y] = polar(7200 - xp, 1238 + off * 0.6); h += `<div class="tok vpm" data-mk="vp:${q.i}" data-v="${q.vp}" style="left:${px(x)};top:${py(y)};--c:${q.color}" title="${esc(q.name)} : ${q.vp} PV">${q.vp}</div>`; }
+  });
+  // zones de l'Assemblée cliquables pour poser un siège
+  if (pending && pending.q.k === 'seat') {
+    const regs = [...new Set(pending.q.o.map(o => o.v.r))];
+    for (const r of regs) {
+      const sl = G.asm[r]; const xs = sl.map(s => s.x), ys = sl.map(s => s.y);
+      const x0 = Math.min(...xs) - 30, x1 = Math.max(...xs) + 30, y0 = Math.min(...ys) - 30, y1 = Math.max(...ys) + 30;
+      h += `<div class="reg" data-r="${r}" style="left:${px(x0)};top:${py(y0)};width:${(x1 - x0) / S * 100}%;height:${(y1 - y0) / S * 100}%"></div>`;
+    }
+  }
+  // loi
+  const lawId = G.law || G.nextLaw;
+  if (lawId) h += `<img class="lawc" src="img/c/law_${lawId}.webp" data-zoom="img/c/law_${lawId}.webp" style="left:${px(1397)};top:${py(1532)};${G.law ? '' : 'opacity:.8'}" alt="Loi">`;
+  const prevMk = {}; b.querySelectorAll('[data-mk]').forEach(el => prevMk[el.dataset.mk] = { l: el.style.left, t: el.style.top, v: el.dataset.v });
+  const tpl = document.createElement('div'); tpl.innerHTML = h;
+  const idOf = (n, i) => n.dataset.key || n.dataset.mk || (n.dataset.k && 'p:' + n.dataset.k) || (n.dataset.r && 'r:' + n.dataset.r) || n.className.split(' ')[0] + ':' + i;
+  const old = new Map(); [...b.children].forEach((e, i) => old.set(e.dataset.id || idOf(e, i), e));
+  [...tpl.children].forEach((n, i) => {
+    const id = idOf(n, i); n.dataset.id = id;
+    const o = old.get(id);
+    if (o && o.tagName === n.tagName) {
+      for (const a of [...o.attributes]) if (!n.hasAttribute(a.name)) o.removeAttribute(a.name);
+      for (const a of [...n.attributes]) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
+      if (o.innerHTML !== n.innerHTML) o.innerHTML = n.innerHTML;
+      old.delete(id);
+    } else b.appendChild(n);
+  });
+  old.forEach(e => e.remove());
+  animateNew(b);
+  animateMarkers(b, prevMk);
+}
+
+const RM = () => FAST() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+function floatText(x, y, txt, col) {
+  const d = document.createElement('div'); d.className = 'flt'; d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px'; if (col) d.style.color = col;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 1400);
+}
+function animateMarkers(b, prev) {
+  if (RM()) return;
+  b.querySelectorAll('[data-mk]').forEach(el => {
+    const o = prev[el.dataset.mk]; if (!o) return;
+    if (o.l !== el.style.left || o.t !== el.style.top) {
+      el.animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: 'translate(-50%,-50%) scale(1.9)', offset: .35 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 1000, easing: 'ease-in-out' });
+      const [kind, pi, f] = el.dataset.mk.split(':');
+      if (kind === 'inf') { const r = el.getBoundingClientRect(); floatText(r.left + r.width / 2, r.top - 4, '+1 influence ' + FAC_NAME[f], FAC_COL[f]); }
+      el.animate([{ boxShadow: '0 0 0 0 rgba(255,230,150,.9)' }, { boxShadow: '0 0 18px 8px rgba(255,230,150,.9)' }, { boxShadow: '0 0 0 0 rgba(255,230,150,0)' }], { duration: 1100 });
+    }
+    if (o.v != null && el.dataset.v != null && +el.dataset.v > +o.v) {
+      const r = el.getBoundingClientRect(); const isVp = el.dataset.mk.startsWith('vp');
+      setTimeout(() => floatText(r.left + r.width / 2, r.top - 6, '+' + (el.dataset.v - o.v) + (isVp ? ' PV' : ' revenu'), isVp ? '#ffe08a' : '#ffd27a'), 500);
+      if (isVp) { const s = document.querySelector(`#players .pl[data-p="${el.dataset.mk.split(':')[1]}"] .vpb`); if (s) s.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 700 }); }
+    }
+  });
+}
+// ---------- animation de carte jouée ----------
+const fxSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); fxSvg.id = 'fx'; document.body.appendChild(fxSvg);
+const stage = document.createElement('div'); stage.id = 'stage'; stage.innerHTML = '<img alt=""><div class="bz"></div>'; document.body.appendChild(stage);
+const spd = () => Math.max(0.35, Math.min(1.4, SPEED / 700));
+function stageRect() {
+  const m = $('#majA').getBoundingClientRect(), top = $('#top').getBoundingClientRect().bottom + 4;
+  const y0 = Math.max(top, m.top), h = Math.max(120, Math.min(m.bottom, innerHeight - 4) - y0);
+  const w = Math.min(m.width, h / 1.4);
+  return { x: m.left + (m.width - w) / 2, y: y0, w };
+}
+io.onCardStart = async (p, id) => {
+  if (FAST()) return;
+  if (!pending) setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">joue « ${esc(C[id].name)} »</div>`);
+  render();
+  const r = stageRect(), img = stage.querySelector('img');
+  img.src = 'img/c/' + cardImgId(id);
+  Object.assign(stage.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', display: 'block' });
+  stage.querySelector('.bz').className = 'bz';
+  const src = (p.i === ME ? $('#hand') : null) || document.querySelector(`#players .pl[data-p="${p.i}"] .av`);
+  if (src && !RM()) {
+    const s = src.getBoundingClientRect();
+    await stage.animate([{ transform: `translate(${s.left - r.x}px,${s.top - r.y}px) scale(.25)`, opacity: .3 }, { transform: 'translate(0,0) scale(1)', opacity: 1 }], { duration: 650 * spd(), easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
+  }
+  await sleep(250 * spd());
+};
+io.onCardEnd = async (p) => {
+  if (FAST()) { stage.style.display = 'none'; return; }
+  render();
+  await sleep(350 * spd());
+  const r = stage.getBoundingClientRect();
+  const dst = document.querySelector(`#tabs .tb`) && p.i === ME ? $('#tabs .tb') : document.querySelector(`#players .pl[data-p="${p.i}"]`);
+  if (dst && !RM()) { const d = dst.getBoundingClientRect(); await stage.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left + d.width / 2 - r.left - r.width / 2}px,${d.top + 20 - r.top - r.height / 2}px) scale(.12)`, opacity: 0 }], { duration: 600 * spd(), easing: 'ease-in' }).finished; }
+  stage.style.display = 'none';
+};
+function fxOrigin(anim) {
+  const r = stage.querySelector('img').getBoundingClientRect(), c = C[anim.card];
+  let fx, fy;
+  if (anim.zone === 'boost') { fx = .55 + (anim.i % 3) * .14; fy = .9; }
+  else if (c.kind === 'F') { fx = .3 + (anim.i % 4) * .16; fy = .74; }
+  else { fx = [.17, .5, .83][G.round - 1]; fy = .9; }
+  return [r.left + r.width * fx, r.top + r.height * fy];
+}
+function boardPt(x, y) { const b = $('#board').getBoundingClientRect(); return [b.left + (x - OFF()[0]) / S * b.width, b.top + (y - OFF()[1]) / S * b.height]; }
+function fxTarget(type, p, d) {
+  const el = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  if (type === 'inf') return el(`[data-mk="inf:${p.i}:${d.f}"]`);
+  if (type === 'inc') return el(`[data-mk="inc:${p.i}"]`);
+  if (type === 'res' && d.r === 'vp') return el(`[data-mk="vp:${p.i}"]`);
+  if (type === 'res') return el(`#players .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
+  if (type === 'spy') { const pos = (G.round >= 3 && BOARD.spyZone3[d.z]) || BOARD.spyZone[d.z]; return boardPt(pos[0], pos[1] + 60); }
+  if (type === 'seat') { const sl = G.asm[d.r]; const xs = sl.map(s => s.x), ys = sl.map(s => s.y); return boardPt((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2); }
+  if (type === 'contract') return el('#kA');
+  return null;
+}
+function flyIcon(html, from, toEl, size) {
+  if (!toEl) return;
+  const t = toEl.getBoundingClientRect();
+  const d = document.createElement('div'); d.className = 'flyi'; d.innerHTML = html; d.style.left = from[0] + 'px'; d.style.top = from[1] + 'px'; d.style.width = (size || 40) + 'px';
+  document.body.appendChild(d);
+  const dx = t.left + t.width / 2 - from[0], dy = t.top + t.height / 2 - from[1];
+  d.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.5)', opacity: 1, offset: .2 }, { transform: `translate(calc(-50% + ${dx * .5}px), calc(-50% + ${dy * .5 - 60}px)) scale(1.2)`, offset: .6 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.7)`, opacity: 1 }], { duration: 850 * spd(), easing: 'ease-in-out' }).finished.then(() => {
+    d.remove(); toEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.45)', filter: 'drop-shadow(0 0 8px #ffd24a)' }, { transform: 'scale(1)' }], { duration: 500 });
+  });
+}
+const RES_ICON = r => ({ gold: IC.gold, ether: IC.ether, robot: IC.robot, rev: IC.rev, vp: IC.vp, draw: IC.card })[r];
+io.onFx = async (type, p, d, anim) => {
+  if (FAST()) return;
+  render();
+  if (RM()) return;
+  const o = fxOrigin(anim); anim.i++;
+  const halo = document.createElement('div'); halo.className = 'halo'; halo.style.left = o[0] + 'px'; halo.style.top = o[1] + 'px'; document.body.appendChild(halo); setTimeout(() => halo.remove(), 1200);
+  if (type === 'res' && RES_ICON(d.r)) {
+    const tgt = d.r === 'vp' ? document.querySelector(`#players .pl[data-p="${p.i}"] .vpb`) : document.querySelector(`#players .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
+    const n = Math.min(d.k || 1, 4);
+    for (let i = 0; i < n; i++) { setTimeout(() => flyIcon(RES_ICON(d.r), o, tgt, 38), i * 140); }
+    if (d.r === 'vp') { const t = tgt && tgt.getBoundingClientRect(); if (t) setTimeout(() => floatText(t.left + t.width / 2, t.top, '+' + d.k + ' PV'), 700 * spd()); }
+    await sleep((850 + n * 140) * spd());
+    return;
+  }
+  await sleep(650 * spd());
+};
+function showBoost(p, q) {
+  const bz = stage.querySelector('.bz');
+  bz.className = 'bz on';
+  const first = q.o[0].v;
+  bz.onclick = () => { bz.className = 'bz'; resolve(first); };
+  setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)} Cliquez la zone de boost entourée de jaune sur la carte (${esc(q.o[0].l.replace('Booster : ', ''))}).</div><div class="opts">${q.o.slice(1).map((o, i) => `<button class="opt" data-i="${i + 1}">${esc(o.l)}</button>`).join('')}<button class="opt none" id="oNone">${esc(q.none)}</button></div>`);
+  $('#prompt').querySelectorAll('.opt[data-i]').forEach(b => b.onclick = () => { bz.className = 'bz'; resolve(q.o[+b.dataset.i].v); });
+  $('#oNone').onclick = () => { bz.className = 'bz'; resolve(null); };
+}
+let prevKeys = null, prevHand = null; const arriving = {};
+function animateNew(b) {
+  const els = [...b.querySelectorAll('[data-key]')];
+  const keys = new Set(els.map(e => e.dataset.key));
+  if (prevKeys && !RM()) {
+    for (const el of els) {
+      if (prevKeys.has(el.dataset.key)) continue;
+      const src = document.querySelector(`#players .pl[data-p="${el.dataset.p}"] .av`) || document.querySelector(`#players .pl[data-p="${el.dataset.p}"]`);
+      const r1 = el.getBoundingClientRect(); let dx = 0, dy = -120;
+      if (src) { const r0 = src.getBoundingClientRect(); dx = (r0.left + r0.width / 2) - (r1.left + r1.width / 2); dy = (r0.top + r0.height / 2) - (r1.top + r1.height / 2); }
+      const base = `translate(-50%,${el.dataset.b})`;
+      el.animate([
+        { transform: `translate(${dx}px,${dy}px) ${base} scale(1.8)`, opacity: 0.2 },
+        { transform: `translate(${dx * 0.35}px,${dy * 0.35 - 60}px) ${base} scale(1.5)`, opacity: 1, offset: 0.6 },
+        { transform: `${base} scale(1)`, opacity: 1 }
+      ], { duration: 850, easing: 'cubic-bezier(.25,.8,.3,1)' }).finished.then(() => { const r = el.getBoundingClientRect(); const ha = document.createElement('div'); ha.className = 'halo end'; ha.style.left = (r.left + r.width / 2) + 'px'; ha.style.top = (r.top + r.height / 2) + 'px'; document.body.appendChild(ha); setTimeout(() => ha.remove(), 1000); el.animate([{ transform: `${base} scale(1.35)` }, { transform: `${base} scale(.9)` }, { transform: `${base} scale(1)` }], { duration: 380 }); }).catch(() => { });
+    }
+  }
+  prevKeys = keys;
+}
+$('#board').addEventListener('click', ev => {
+  const rg = ev.target.closest('.reg');
+  if (rg && pending && pending.q.k === 'seat') {
+    const opts = pending.q.o.filter(o => o.v.r === rg.dataset.r);
+    if (opts.length === 1) return resolve(opts[0].v);
+    const q = pending.q, p = pending.p;
+    setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Quel siège dans la région ${esc(E.regionName(rg.dataset.r))} ?</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-j="${i}"><span class="fdot" style="background:${FAC_COL[o.f]}"></span>${esc(o.l)}</button>`).join('')}<button class="opt none" id="oBack">Retour</button></div>`);
+    $('#prompt').querySelectorAll('[data-j]').forEach(b => b.onclick = () => resolve(opts[+b.dataset.j].v));
+    $('#oBack').onclick = () => showSeat(p, q);
+    return;
+  }
+  const el = ev.target.closest('.pill'); if (!el || !pending || pending.q.k !== 'turn') return;
+  const k = el.dataset.k, ms = legalMap[k]; if (!ms) return;
+  const sp = E.spaces()[k];
+  let cand = ms;
+  if (sp.dual) { const r = el.getBoundingClientRect(); const side = (ev.clientX - r.left) < r.width / 2 ? sp.dual[0] : sp.dual[1]; const m2 = ms.filter(m => m.side === side); if (m2.length) cand = m2; }
+  const m = cand.find(m => !m.robots) || cand[0];
+  if (m.robots && !confirmBox(`Case occupée : utiliser ${m.robots} robot${m.robots > 1 ? 's' : ''} ?`)) return;
+  lastSpace = k;
+  resolve({ t: 'board', k: m.k, side: m.side, robots: m.robots });
+});
+$('#board').addEventListener('mousemove', ev => {
+  const el = ev.target.closest('.pill'); const t = $('#tip');
+  if (!el) { if (!toast.h) t.hidden = true; return; }
+  const sp = E.spaces()[el.dataset.k];
+  const fs = sp.dual ? sp.dual.map(f => FAC_NAME[f]).join(' / ') : FAC_NAME[sp.f];
+  const n = (sp.inf ? '1 émissaire (sans limite)' : sp.n + ' émissaire' + (sp.n > 1 ? 's' : '')) + (sp.gold ? ' + ' + sp.gold + ' or' : '');
+  const e = sp.dual ? 'siège de la faction choisie' : effLabel(sp.e);
+  t.hidden = false; t.style.transform = ''; t.innerHTML = `<b>${fs}</b> — ${n}<br>${esc(e)}${sp.pI ? '<br>+ jouer une Invention de n’importe quelle couleur' : ''}`;
+  t.style.left = (ev.clientX + 16) + 'px'; t.style.top = (ev.clientY + 12) + 'px';
+});
+$('#board').addEventListener('mouseleave', () => { $('#tip').hidden = true; });
+
+// ---------- panneaux ----------
+function render() {
+  if (!G) return;
+  $('#hPhase').textContent = `Manche ${ROMAN[G.round]} — ${PHASE_NAME[G.phase] || ''}`;
+  $('#hLaw').textContent = G.law ? `Loi : ${LAWS[G.law].name}` : (G.nextLaw ? `Prochaine loi : ${LAWS[G.nextLaw].name}` : 'Aucune loi en vigueur');
+  renderBoard();
+  // joueurs
+  $('#players').innerHTML = G.players.map(q => playerCard(q)).join('');
+  // main du joueur
+  const me = G.players[ME];
+  const choosing = pending && pending.q.k === 'card';
+  const playable = choosing ? new Set(pending.q.o.map(o => o.v)) : new Set();
+  if (pending && pending.q.k === 'keep4' && keepSel) {
+    const q = pending.q;
+    $('#me').innerHTML = `<h3>Votre main <small>main de départ : gardez 4 cartes</small></h3><div class="cards keep" id="hand">${q.o.map(o => `<img src="${o.img}" data-zoom="${o.img}" data-k="${o.v}" class="${keepSel.has(o.v) ? 'sel' : ''}" alt="${esc(o.l)}">`).join('')}</div><div class="keepbar"><button class="opt" id="kOk" ${keepSel.size === 4 ? '' : 'disabled'}>Garder ces 4 cartes (${keepSel.size}/4)</button></div>`;
+    $('#hand').onclick = ev => { const im = ev.target.closest('img[data-k]'); if (!im) return; const v = im.dataset.k; if (keepSel.has(v)) keepSel.delete(v); else if (keepSel.size < 4) keepSel.add(v); render(); };
+    $('#kOk').onclick = () => { if (keepSel.size !== 4) return; const v = [...keepSel]; keepSel = null; resolve(v); };
+  } else {
+  const srcRect = {}; document.querySelectorAll('#riverA img[data-river]').forEach(e => srcRect[e.dataset.river] = e.getBoundingClientRect());
+  const deckEl = document.querySelector('#riverA img[data-deck]'), deckRect = deckEl && deckEl.getBoundingClientRect();
+  const newIds = []; if (prevHand) { const pool = prevHand.slice(); for (const id of me.hand) { const k = pool.indexOf(id); if (k >= 0) pool.splice(k, 1); else newIds.push(id); } }
+  prevHand = me.hand.slice();
+  for (const id of newIds) arriving[id] = Date.now() + 800;
+  $('#me').innerHTML = `<h3>Votre main <small>${me.hand.length} carte${me.hand.length > 1 ? 's' : ''}</small></h3><div class="cards${choosing ? ' choosing' : ''}" id="hand">${me.hand.map(id => `<img src="img/c/${cardImgId(id)}" data-zoom="img/c/${cardImgId(id)}" data-id="${id}" class="${choosing && playable.has(id) ? 'play' : ''}" style="${arriving[id] > Date.now() ? 'opacity:0' : ''}" alt="${esc(C[id].name)}">`).join('') || '<span class="note">Aucune carte</span>'}</div>`;
+  if (!RM()) for (const id of newIds) {
+    const to = document.querySelector(`#hand img[data-id="${id}"]`); const fr = srcRect[id] || deckRect; if (!to || !fr) continue;
+    const t = to.getBoundingClientRect(); const cl = document.createElement('img'); cl.src = srcRect[id] ? 'img/c/' + cardImgId(id) : 'img/c/back.webp'; cl.className = 'flyc';
+    Object.assign(cl.style, { left: fr.left + 'px', top: fr.top + 'px', width: fr.width + 'px' }); document.body.appendChild(cl);
+    cl.animate([{ transform: 'none' }, { transform: `translate(${(t.left - fr.left) * .5}px,${(t.top - fr.top) * .5 - 50}px) scale(${(t.width / fr.width + 1) / 2 * 1.15})`, offset: .5 }, { transform: `translate(${t.left - fr.left}px,${t.top - fr.top}px) scale(${t.width / fr.width})` }], { duration: 750, easing: 'ease-in-out' }).finished.then(() => { cl.remove(); const x = document.querySelector(`#hand img[data-id="${id}"]`); if (x) x.style.opacity = ''; });
+  }
+  }
+  // plateaux des joueurs sous la carte
+  const order = [me].concat(G.players.filter(q => q !== me && !q.automa));
+  $('#tabs').innerHTML = order.map(q => `<div class="tb" style="--pc:${q.color}"><h3>${esc(q.name)}${q === me ? ' (vous)' : ''}</h3>${tableau(q)}</div>`).join('');
+  renderAssets(me);
+  if (pending && pending.q.k !== 'turn') { /* garder le prompt */ }
+}
+
+// ---------- icônes ----------
+const IC = {
+  gold: '<img src="img/i/gold.webp" alt="or" title="Or">', ether: '<img src="img/i/ether.webp" alt="éther" title="Éther">',
+  robot: '<img src="img/i/robot.webp" alt="robots" title="Robots">', rev: '<img src="img/i/revolt.webp" alt="révolte" title="Révolte">',
+  vp: '<svg viewBox="0 0 40 40"><path d="M20 1l4 13 13-6-6 12 6 12-13-6-4 13-4-13-13 6 6-12-6-12 13 6z" fill="#e9c15b" stroke="#6b4a10" stroke-width="1.5"/><path d="M20 12l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#7a4a2a"/></svg>',
+  inc: '<svg viewBox="0 0 40 40" title="Revenu"><ellipse cx="22" cy="13" rx="11" ry="4.5" fill="#e9c15b" stroke="#3a2a10" stroke-width="1.6"/><path d="M11 13v9c0 2.5 5 4.5 11 4.5s11-2 11-4.5v-9" fill="#d6a83e" stroke="#3a2a10" stroke-width="1.6"/><path d="M11 17.5c0 2.5 5 4.5 11 4.5s11-2 11-4.5" fill="none" stroke="#3a2a10" stroke-width="1.4"/><path d="M3 30c4-3 9-4 14-2l8 1c2 0 2 3 0 3h-7m-15 4c6-2 12 0 18 0 4 0 9-4 13-8" fill="none" stroke="#e8dcc8" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  card: '<svg viewBox="0 0 30 40"><rect x="3" y="2" width="24" height="34" rx="4" fill="#1b1220" stroke="#d8b25e" stroke-width="2"/><path d="M15 10l4 9-4 9-4-9z" fill="#d8b25e"/></svg>',
+  ktr: '<svg viewBox="0 0 34 40"><path d="M4 6l22-3v34H4z" fill="#111" stroke="#e8dcc8" stroke-width="1.6"/><path d="M15 13l3 7-3 9-3-9z" fill="#e8dcc8"/><circle cx="27" cy="31" r="6" fill="#e9c15b" stroke="#3a2a10"/><path d="M24 31l2 2 4-4" stroke="#3a2a10" stroke-width="1.8" fill="none"/></svg>',
+};
+function playerCard(q) {
+  const cur = G.cur === q.i ? ' cur' : '';
+  if (q.automa) return `<div class="pl${cur}" data-p="${q.i}" style="--pc:${q.color}"><div class="plh"><img class="av" src="${mimg('em1', q.color)}" alt=""><div class="nm">Automa<small>Joueur fantôme (règle à 2)</small></div></div><div class="chips"><span class="chip"><img src="${mimg('em1', q.color)}" alt="">${q.em}</span><span class="chip"><img src="${mimg('seat', q.color)}" alt="">${E.seatsTotal(q)}</span><span class="chip"><img src="${mimg('spy', q.color)}" alt="">${E.spiesOn(q)}</span></div></div>`;
+  const st = q.passed && G.phase === 'actions' ? 'a passé' : (G.cur === q.i ? 'joue…' : '');
+  return `<div class="pl${cur}" data-p="${q.i}" style="--pc:${q.color}">
+  <div class="plh"><img class="av" src="${mimg('em1', q.color)}" alt=""><div class="nm">${esc(q.name)}${q.i === ME ? ' <span style="font-size:14px;color:var(--mute)">(vous)</span>' : ''}<small>${st || '&nbsp;'}</small></div><span class="chip inch" data-r="inc" title="Revenu">${IC.inc}${incomeValue(q.inc)}</span><div class="vpb" data-r="vp" title="Points de victoire">${IC.vp}${q.vp}</div></div>
+  <div class="chips"><span class="chip" data-r="gold" title="Or">${IC.gold}${q.gold}</span><span class="chip" data-r="ether" title="Éther">${IC.ether}${q.ether}</span><span class="chip" data-r="robot" title="Robots">${IC.robot}${q.robot}</span><span class="chip" data-r="rev" title="Révolte">${IC.rev}${q.rev}</span></div>
+  <div class="chips"><span class="chip" title="Émissaires restants"><img src="${mimg('em1', q.color)}" alt="">${q.em}</span><span class="chip" title="Espions posés / disponibles"><img src="${mimg('spy', q.color)}" alt="">${E.spiesOn(q)}/${E.spMax(q)}</span><span class="chip" data-r="draw" title="Cartes en main">${IC.card}${q.hand.length}</span></div>
+  <div class="badges">${['arme', 'pers', 'cons', 'gear', 'INV', 'SCI', 'ORF', 'INS'].map(b => { const n = E.badgeCount(q, b); return n ? `<span title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n > 1 ? '×' + n : ''}</span>` : ''; }).join('') || '<span class="note" style="font-weight:400">Aucun badge</span>'}</div></div>`;
+}
+const REV_POS = [[945, 645], [915, 590], [945, 540], [915, 490], [945, 440], [915, 385], [945, 335]];
+function tableau(q) {
+  const P = (x, y, w, hh) => `left:${x / 11}%;top:${y / 7.89}%;width:${w / 11}%;height:${hh / 7.89}%`;
+  let h = `<div class="tbrow"><div class="pboard" style="background-image:url(img/b/pb_${q.color.slice(1)}.webp)">`;
+  // éther + or (case du haut), robots (case du dessous)
+  const toks = (img, n, max) => Array.from({ length: Math.min(n, max) }, () => `<img class="tk" src="img/i/${img}.webp" alt="">`).join('');
+  h += `<div class="pz" style="${P(108, 50, 210, 150)}">${toks('ether', q.ether, 4)}${toks('gold', Math.min(4, Math.ceil(q.gold / 5)), 4)}<span class="cnt">${q.ether} éther · ${q.gold} or</span></div>`;
+  h += `<div class="pz" style="${P(108, 232, 210, 150)}">${toks('robot', q.robot, 8)}<span class="cnt">${q.robot} robot${q.robot > 1 ? 's' : ''}</span></div>`;
+  // contrats
+  [65, 290, 515].forEach((y, i) => {
+    const k = q.ktr[i];
+    if (i >= q.slots) return;
+    h += k ? `<div class="pz k${E.contractOK(q, k, false) ? ' ok' : ''}" style="${P(335, y, 162, 200)}"><img src="img/t/${k}.webp" data-zoom="img/t/${k}.webp" alt=""></div>` : '';
+  });
+  // tuiles révolte (3 emplacements, au-delà empilées sur le 3e)
+  q.tiles.forEach((id, i) => { const slot = Math.min(i, 2), y = [50, 268, 488][slot] + (i > 2 ? (i - 2) * 14 : 0); h += `<div class="pz t" style="${P(602 + (i > 2 ? (i - 2) * 8 : 0), y, 168, 200)}"><img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" alt=""></div>`; });
+  // espions disponibles
+  const avail = Math.max(0, E.spMax(q) - E.spiesOn(q));
+  for (let i = 0; i < avail; i++) h += `<img class="spa" src="${mimg('spy', q.color)}" style="left:${(830 + i * 60) / 11}%;top:${120 / 7.89}%" alt="">`;
+  // marqueur révolte
+  const rp = REV_POS[q.rev] || REV_POS[0];
+  h += `<img class="revm" src="${mimg('revolt', q.color)}" style="left:${rp[0] / 11}%;top:${rp[1] / 7.89}%" alt="Révolte ${q.rev}">`;
+  h += `</div>`;
+  // cartes posées
+  const fcards = q.played.filter(id => C[id].kind === 'F'), inv = q.played.filter(id => C[id].kind !== 'F');
+  h += `<div>`;
+  h += `<div class="sub" style="margin-top:0">Cartes posées <small style="font-family:'Josefin Sans';color:var(--mute)">${fcards.length} faction · ${inv.length} invention${inv.length > 1 ? 's' : ''}</small></div><div class="tab">`;
+  for (const f of FACS) { const cs = fcards.filter(id => C[id].fac === f); if (cs.length) h += `<div class="casc">${cs.map(id => `<img src="img/c/${id}.webp" data-zoom="img/c/${id}.webp" alt="${esc(C[id].name)}">`).join('')}</div>`; }
+  if (!fcards.length) h += '<span class="note">Aucune carte faction</span>';
+  h += `</div><div class="invrow">${inv.map(id => `<img src="img/c/${cardImgId(id)}" data-zoom="img/c/${cardImgId(id)}" alt="${esc(C[id].name)}">`).join('')}</div></div></div>`;
+  return h;
+}
+function nextHint(p, f) {
+  for (let l = p.inf[f] + 1; l <= 11; l++) { const b = TRACK[f][l]; if (b) return `<br><span style="color:var(--mute)">${l} : ${b === 'PW' ? PW_TXT[f][PW_LV[f].indexOf(l)] : esc(effLabel(b))}</span>`; }
+  return '';
+}
+
+// ---------- zoom des cartes ----------
+let zoomT = null, zoomEl = null;
+document.addEventListener('mouseover', ev => {
+  const im = ev.target.closest('[data-zoom]'); const z = $('#zoom');
+  if (im === zoomEl) return;
+  zoomEl = im; clearTimeout(zoomT); z.style.display = 'none';
+  if (!im) return;
+  zoomT = setTimeout(() => {
+    if (zoomEl !== im || !document.body.contains(im)) return;
+    z.src = im.dataset.zoom; z.style.display = 'block';
+    const big = /\/(t)\//.test(z.src) ? 220 : 300; z.style.width = big + 'px';
+    const r = im.getBoundingClientRect();
+    let x = r.left - big - 14; if (x < 8) x = r.right + 14;
+    if (x + big > innerWidth - 8) x = Math.max(8, innerWidth - big - 8);
+    let y = Math.min(window.innerHeight - big * 1.45, Math.max(8, r.top - 40));
+    z.style.left = x + 'px'; z.style.top = y + 'px';
+  }, 750);
+});
+// ---------- fenêtres ----------
+function modal(html) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="in"><button class="x">Fermer</button>${html}</div>`; m.onclick = ev => { if (ev.target === m || ev.target.classList.contains('x')) m.remove(); }; document.body.appendChild(m); return m; }
+$('#bAid').onclick = () => modal(`<h2>Aide de jeu</h2><div class="aid"><img src="img/b/aid1.webp" alt=""><img src="img/b/aid2.webp" alt=""></div><h3>Pistes d'influence</h3><p>${FACS.map(f => `<b style="color:${FAC_COL[f]}">${FAC_NAME[f]}</b> : ${PW_LV[f][0]} → ${PW_TXT[f][0]} · ${PW_LV[f][1]} → ${PW_TXT[f][1]}`).join('<br>')}</p>`);
+$('#bLog').onclick = () => { let cur = 0; modal(`<h2>Journal</h2><div class="log">${G.log.map(l => { const hd = l.r !== cur ? `<div class="h">Manche ${ROMAN[l.r]}</div>` : ''; cur = l.r; return hd + `<div>${esc(l.m)}</div>`; }).join('')}</div>`); };
+$('#bMenu').onclick = () => { const m = modal(`<h2>Menu</h2><p>Quitter la partie en cours ?</p><button class="big" id="quit">Retour au menu principal</button>`); m.querySelector('#quit').onclick = () => { if (window.NETG && window.NETAPI) { m.remove(); window.NETAPI.quit(); window.NETAPI.netStart(); } else location.reload(); }; };
+$('#players').onclick = ev => {
+  const el = ev.target.closest('.pl'); if (!el) return; const q = G.players[+el.dataset.p]; if (q.automa) return;
+  modal(`<h2 style="color:${q.color}">${esc(q.name)} — ${q.vp} PV</h2><div style="width:min(760px,86vw)">${playerCard(q)}${tableau(q)}</div>`);
+};
+function endModal(res) {
+  const me = res.findIndex(r => r.i === ME);
+  modal(`<h2>${me === 0 ? 'Victoire ! Votre famille dirige Itheria.' : 'Fin de partie'}</h2><div class="log">${res.map((r, k) => `<div style="font-size:17px"><b>${k + 1}.</b> <span style="color:${G.players[r.i].color}">${esc(r.name)}</span> — ${r.vp} PV <span class="note">(départage ${r.tb})</span></div>`).join('')}</div><button class="big" onclick="location.reload()">Nouvelle partie</button>`);
+  setPrompt(`<div class="who">Partie terminée</div><div class="t">${esc(res[0].name)} l'emporte avec ${res[0].vp} PV.</div>`);
+}
+document.addEventListener('click', ev => {
+  const im = ev.target.closest('#hand img.play'); if (!im || !pending || pending.q.k !== 'card') return;
+  resolve(im.dataset.id);
+});
+function startNet(players, seed, mySeat, levels) {
+  G = Engine.newGame({ players, seed });
+  G.players.forEach((q, i) => { if (levels && levels[i]) q.lvl = levels[i]; });
+  G.first = seed % players.length;
+  ME = Math.max(0, mySeat); prevKeys = null; prevHand = null; pending = null; ticker.length = 0;
+  E = new Engine(G, io); E.net = true;
+  $('#menu').hidden = true; $('#lobby').hidden = true; $('#app').hidden = false;
+  render();
+  return E;
+}
+function abortPending() { if (pending) { pending = null; } }
+window.ITH = { io, get E() { return E; }, get G() { return G; }, get ME() { return ME; }, setPrompt, render, renderTicker, startNet, abortPending, get SPEED() { return SPEED; } };
+initMenu();
+}
