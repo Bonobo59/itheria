@@ -30,10 +30,41 @@ h1,h2,h3,.sc{font-family:'Marcellus SC',Georgia,serif;font-weight:400;letter-spa
 </head>
 <body>
 <style>
-#menu{position:fixed;inset:0;display:grid;place-items:center;z-index:50;background:linear-gradient(180deg,rgba(26,15,28,.55),rgba(26,15,28,.96) 62%),url(img/b/art.webp) top center/cover no-repeat}
-#menu .box{width:min(560px,92vw);background:rgba(36,21,42,.92);border:1px solid var(--line);border-radius:14px;padding:26px 28px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
-#menu img.logo{display:block;width:min(360px,80%);margin:0 auto 6px;border-radius:6px}
-#menu p.sub{text-align:center;color:var(--mute);margin:0 0 18px}
+#menu{position:fixed;inset:0;overflow:auto;z-index:50;background:radial-gradient(ellipse at 50% 0,rgba(80,40,90,.35),transparent 60%),linear-gradient(180deg,#1f1222,#140a16)}
+.mwrap{max-width:1060px;margin:0 auto;padding:16px 14px 34px}
+.mhero{text-align:center;padding:30px 12px 22px;margin-bottom:18px;border-radius:18px;background:linear-gradient(180deg,rgba(26,13,30,.55),rgba(26,13,30,.9)),url(img/b/art.webp) 50% 30%/cover no-repeat;border:1px solid var(--line);box-shadow:0 10px 34px rgba(0,0,0,.55)}
+.mhero .logo{width:min(420px,78vw);border-radius:8px;filter:drop-shadow(0 6px 16px rgba(0,0,0,.7))}
+.mhero .tagline{color:#e9dccb;margin:10px 0 0;font-size:15px;text-shadow:0 1px 4px #000}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.hcol{display:flex;flex-direction:column;gap:14px}
+.mcard{background:rgba(42,25,48,.92);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.mcard h2{display:flex;align-items:center;gap:10px;margin:0 0 6px;font:24px 'Marcellus SC',serif;color:var(--gold2)}
+.mcard .mic{font-size:26px}
+.mcard.online{background:linear-gradient(135deg,rgba(70,40,78,.95),rgba(36,21,42,.95));border-color:#8a6a2e}
+.msub{margin:0 0 12px;color:var(--mute);font-size:14px;line-height:1.45}
+.mf{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute);margin:12px 0 0}
+.mf input{font:16px 'Josefin Sans',sans-serif;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#140a16;color:var(--ink,#f0e6d8);min-height:42px}
+.mrow{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:end}
+.cols{display:flex;gap:8px}
+.mcard .seg{display:flex;flex-wrap:wrap;gap:6px}
+.mcard .big{margin-top:16px}
+.mcard .big.go{font-size:19px;padding:15px}
+.htiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.htile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;font:600 15px 'Josefin Sans',sans-serif;color:var(--ink,#f0e6d8);background:rgba(42,25,48,.92);border:1px solid var(--line);border-radius:14px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4);transition:transform .15s,border-color .15s}
+.htile img{height:62px;max-width:90%;object-fit:contain;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+.htile small{color:var(--mute);font-weight:400;margin-top:-6px}
+.htile:hover:not(:disabled){transform:translateY(-2px);border-color:var(--gold)}
+.htile:disabled{opacity:.55;cursor:default}
+@media(max-width:800px){.hgrid{grid-template-columns:1fr}}
+.catf{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.catf button{border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:16px;padding:5px 12px;cursor:pointer}
+.catf button.on{background:var(--gold);color:#2a1606;border-color:var(--gold);font-weight:700}
+.catgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;width:min(1040px,88vw)}
+.lawgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;width:min(1000px,86vw)}
+.lawc2{display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:10px;padding:8px}
+.lawc2 img{width:110px;border-radius:6px;flex:none}
+.catf .flogo,.lawc2 .flogo{width:18px;height:18px;margin-right:4px;vertical-align:-4px}
+.catgrid img{width:100%;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.6)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .row label{min-width:120px;color:var(--mute)}
 .seg button{background:var(--panel);border:1px solid var(--line);padding:9px 14px;border-radius:8px;min-height:40px}
@@ -48,17 +79,38 @@ input[type=text]{background:#1b1020;border:1px solid var(--line);color:var(--ink
 .note{font-size:13px;color:var(--mute);margin-top:12px}
 </style>
 <div id="menu">
-  <div class="box">
-    <img class="logo" src="img/b/logo.webp" alt="Itheria">
-    <p class="sub">Un jeu d'Arnaud Gransagne et Rémi Mathieu — illustrations de Marina Coudray et Iris Winker</p>
-    <div class="row"><label>Joueurs</label><div class="seg" id="mN"><button data-n="2">2 (+ Automa)</button><button data-n="3" class="on">3</button><button data-n="4">4</button></div></div>
-    <div class="row"><label>Votre nom</label><input type="text" id="mName" value="Rémi" maxlength="16"></div>
-    <div class="row"><label>Votre couleur</label><div id="mCol" class="row" style="margin:0"></div></div>
-    <div class="row"><label>Niveau de l'IA</label><div class="seg" id="mLvl"><button data-l="facile">Facile</button><button data-l="normale" class="on">Normale</button><button data-l="difficile">Difficile</button></div></div>
-    <div class="row"><label>Vitesse de l'IA</label><div class="seg" id="mSpd"><button data-s="1400">Lente</button><button data-s="700" class="on">Normale</button><button data-s="200">Rapide</button></div></div>
-    <button class="big" id="mGo">Partie contre l'IA</button>
-    <div class="menu-more"><button id="mLobby" class="on">Lobby en ligne</button><button disabled>Tutoriel — bientôt</button></div>
-    <p class="note">Contre l'IA : les autres joueurs sont joués par l'ordinateur. En ligne : crée une table et invite tes amis. À 2 joueurs, l'Automa occupe une troisième couleur, comme dans la règle.</p>
+  <div class="mwrap">
+    <div class="mhero">
+      <img class="logo" src="img/b/logo.webp" alt="ITHERIA">
+      <p class="tagline">Un jeu d'Arnaud Gransagne et Rémi Mathieu — illustrations de Marina Coudray et Iris Winker</p>
+    </div>
+    <div class="hgrid">
+      <div class="hcol">
+        <div class="mcard online">
+          <h2><span class="mic">🌐</span>Jouer en ligne</h2>
+          <p class="msub">Tables de 2 à 4 joueurs, avec ou sans IA, en direct ou en tour par tour. Invite tes amis avec un simple lien.</p>
+          <button class="big" id="mLobby">Entrer dans le salon</button>
+        </div>
+        <div class="htiles">
+          <button class="htile" id="mCards"><img src="img/c/back.webp" alt="">Voir les cartes</button>
+          <button class="htile" id="mAid"><img src="img/b/aid1.webp" alt="">Aide de jeu</button>
+          <button class="htile" id="mRules"><img src="img/c/law_INV13.webp" alt="">Les lois</button>
+          <button class="htile" disabled><img src="img/b/playerboard.webp" alt="">Tutoriel<small>bientôt</small></button>
+        </div>
+      </div>
+      <div class="mcard ai">
+        <h2><span class="mic">🤖</span>Partie contre l'IA</h2>
+        <p class="msub">Les autres familles sont jouées par l'ordinateur. À 2 joueurs, l'Automa occupe une troisième couleur, comme dans la règle.</p>
+        <div class="mf">Joueurs<div class="seg" id="mN"><button data-n="2">2 (+ Automa)</button><button data-n="3" class="on">3</button><button data-n="4">4</button></div></div>
+        <div class="mf">Niveau de l'IA<div class="seg" id="mLvl"><button data-l="facile">Facile</button><button data-l="normale" class="on">Normale</button><button data-l="difficile">Difficile</button></div></div>
+        <div class="mrow">
+          <label class="mf">Ton nom<input type="text" id="mName" value="Rémi" maxlength="16"></label>
+          <div class="mf">Ta couleur<div id="mCol" class="cols"></div></div>
+        </div>
+        <div class="mf">Vitesse de l'IA<div class="seg" id="mSpd"><button data-s="1400">Lente</button><button data-s="700" class="on">Normale</button><button data-s="200">Rapide</button></div></div>
+        <button class="big go" id="mGo">Lancer la partie</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -325,7 +377,7 @@ main{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-item
 #zinfo .rk{font-weight:700;color:var(--gold2);width:20px}#zinfo .v{text-align:right;font-weight:700}#zinfo .pt{text-align:right;color:#ffe08a;width:52px}
 #zoom{position:fixed;z-index:97;pointer-events:none;display:none;width:300px;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.8)}
 .modal{position:fixed;inset:0;background:rgba(10,5,12,.78);display:grid;place-items:center;z-index:99}
-.modal .in{background:var(--bg2);border:1px solid var(--gold);border-radius:14px;padding:18px;max-width:min(920px,94vw);max-height:90vh;overflow:auto}
+.modal .in{background:var(--bg2);border:1px solid var(--gold);border-radius:14px;padding:18px;max-width:min(1100px,94vw);max-height:90vh;overflow:auto}
 .modal .x{float:right;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px}
 .log{font-size:13.5px;display:grid;gap:3px}
 .log div{border-bottom:1px solid #3a2742;padding:3px 0}

@@ -17,6 +17,21 @@ function initMenu() {
   $('#mSpd').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; SPEED = +b.dataset.s; $('#mSpd').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
   try { const n = localStorage.getItem('itheria.name'); if (n) $('#mName').value = n; } catch (e) { }
   $('#mGo').onclick = start;
+  $('#mAid').onclick = () => $('#bAid').click();
+  $('#mCards').onclick = catalog;
+  $('#mRules').onclick = () => modal(`<h2>Les lois</h2><p class="note">Chaque faction a 4 lois. À la fin des manches I et II, la faction qui domine l'Assemblée fait voter une de ses lois, active pendant la manche suivante.</p><div class="lawgrid">${FACS.map(f => Object.keys(LAWS).filter(k => LAWS[k].fac === f).map(k => `<div class="lawc2"><img src="img/c/law_${k}.webp" data-zoom="img/c/law_${k}.webp" alt=""><div>${facLogo(f)}<b>${esc(LAWS[k].name)}</b><br><span class="note">${esc(LAWS[k].txt)}</span></div></div>`).join('')).join('')}</div>`);
+}
+// catalogue des cartes, filtrable
+function catalog() {
+  let f = 'all';
+  const F = [['all', 'Toutes'], ['INV', FAC_NAME.INV], ['SCI', FAC_NAME.SCI], ['ORF', FAC_NAME.ORF], ['INS', FAC_NAME.INS], ['F', 'Cartes Faction'], ['I', 'Inventions'], ['S', 'Inventions secrètes']];
+  const m = modal('<div id="catBody"></div>');
+  const draw = () => {
+    const ids = Object.keys(C).filter(id => f === 'all' || C[id].kind === f || C[id].fac === f || (C[id].facs || []).includes(f));
+    m.querySelector('#catBody').innerHTML = `<h2>Les cartes <small class="note">${ids.length}</small></h2><div class="catf">${F.map(([k, l]) => `<button class="${k === f ? 'on' : ''}" data-cf="${k}">${FACS.includes(k) ? facLogo(k) : ''}${l}</button>`).join('')}</div><div class="catgrid">${ids.map(id => `<img src="img/c/${cardImgId(id)}" data-zoom="img/c/${cardImgId(id)}" loading="lazy" alt="${esc(C[id].name)}" title="${esc(C[id].name)}">`).join('')}</div>`;
+    m.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => { f = b.dataset.cf; draw(); });
+  };
+  draw();
 }
 const AI_NAMES = ['Ghost', 'Sigfried', 'Viktor', 'Elsa', 'Igor', 'Vander'];
 function start() {
