@@ -13,6 +13,7 @@ function initMenu() {
   cw.innerHTML = PCOLORS.map((c, i) => `<button class="sw${i === 0 ? ' on' : ''}" data-c="${c.c}" title="${c.name}" style="background:${c.c}"></button>`).join('');
   cw.onclick = ev => { const b = ev.target.closest('.sw'); if (!b) return; settings.color = b.dataset.c; cw.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b)); };
   $('#mN').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; settings.n = +b.dataset.n; $('#mN').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+  $('#mLvl').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; settings.lvl = b.dataset.l; $('#mLvl').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#mSpd').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; SPEED = +b.dataset.s; $('#mSpd').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
   try { const n = localStorage.getItem('itheria.name'); if (n) $('#mName').value = n; } catch (e) { }
   $('#mGo').onclick = start;
@@ -26,6 +27,7 @@ function start() {
   const players = [{ name: settings.name, color: settings.color, ai: false }];
   for (let i = 1; i < settings.n; i++) players.push({ name: names[i], color: others[i - 1].c, ai: true });
   G = Engine.newGame({ players });
+  G.players.forEach(q => { if (q.ai) q.lvl = settings.lvl || 'normale'; });
   G.first = Math.floor(Math.random() * settings.n);
   ME = 0;
   E = new Engine(G, io);

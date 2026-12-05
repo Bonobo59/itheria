@@ -1,31 +1,41 @@
 // ITHERIA — IA (heuristiques + simulation à un coup)
 'use strict';
+// réglages appris par auto-jeu (entraînement du 5 décembre 2026)
+const AI_TRAINED = {"gold":0.2189,"goldR3":0.2,"ether":0.833,"robot":0.4307,"rev":0.6705,"card":0.5,"cardR3":0.3577,"drawR":0.7,"drawRR3":0.8598,"incBase":0.1193,"incPhase":0.32,"infT":0.6799,"seatT1":1.9415,"seatT2":1.2619,"seatT3":1.8506,"spyT":1.1904,"kT":1.0942,"kTR3":0.6,"validT":1.4495,"searchT":0.7536,"tileT":1.6653,"handV":0.439,"handVR3":0.2699,"infV":0.674,"inf0":0.2164,"incV":0.2828,"invV":0.513,"playedV":0.55,"kOK":1.2049,"kNo":0.2673,"kval":0.471,"tilesV":0.6195,"emV":2.1519,"dom1":2.2,"dom1R3":2.6547,"dom2":1.1557,"supW":0.85,"seatEarly":0.35,"seatLate":0.1272,"majNear":1.5192,"majFar":0.3905,"oppW":0.5773,"cardCost":0.3889,"cardBase":0.5034,"sellMin":-0.5};
 const AI = {
   noise: 0.35,
   W: { gold: 0.2, ether: 0.95, robot: 0.4, rev: 0.42, card: 0.5, vp: 1 },
+  // paramètres d'évaluation (réglés par entraînement en auto-jeu, cf. AI_TRAINED)
+  DEF: { gold: 0.2, goldR3: 0.2, ether: 0.95, robot: 0.4, rev: 0.42, card: 0.5, cardR3: 0.35, drawR: 0.7, drawRR3: 0.45,
+    incBase: 0.12, incPhase: 0.32, infT: 0.95, seatT1: 1.7, seatT2: 2.1, seatT3: 2.4, spyT: 0.9, kT: 0.9, kTR3: 0.6, validT: 1.6, searchT: 0.8, tileT: 1.2,
+    handV: 0.35, handVR3: 0.15, infV: 0.45, inf0: 0.2, incV: 0.3, invV: 0.7, playedV: 0.55, kOK: 1.3, kNo: 0.4, kval: 0.35, tilesV: 0.35, emV: 0.95,
+    dom1: 2.2, dom1R3: 3.2, dom2: 0.8, supW: 0.85, seatEarly: 0.35, seatLate: 0.15, majNear: 0.75, majFar: 0.3, oppW: 0.25, cardCost: 0.55, cardBase: 0.6, sellMin: -0.5 },
+  // niveaux : facile = anciens réglages + beaucoup de hasard ; normale / difficile = réglages entraînés
+  LVL: { facile: { noise: 2.5, rnd: 0.25, trained: false }, normale: { noise: 1.5, rnd: 0.2, trained: true }, difficile: { noise: 0.08, rnd: 0, trained: true } },
+  K(p) { if (p && p.aw) return p.aw; if (p && p.lvl === 'facile') return AI.DEF; return AI_TRAINED; },
 
   phasesLeft(e) { return e.G.round === 1 ? 2 : e.G.round === 2 ? 1 : 0; },
   // valeur rapide d'un jeton d'effet
   tokValue(e, p, t) {
-    let m; const W = AI.W, R = e.G.round;
+    let m; const W = AI.K(p), R = e.G.round;
     if ((m = t.match(/^(inc|vp|gold|ether|robot|rev|draw|drawR)(\d+)$/))) {
       const k = +m[2];
       switch (m[1]) {
-        case 'inc': return k * (0.12 + 0.32 * AI.phasesLeft(e)) + (e.G.maj3.includes('M12') ? 0.15 * k : 0);
-        case 'vp': return k; case 'gold': return k * W.gold; case 'ether': return k * W.ether; case 'robot': return k * W.robot;
-        case 'rev': return Math.min(k, 6 - p.rev) * W.rev; case 'draw': return k * (R === 3 ? 0.35 : W.card); case 'drawR': return k * (R === 3 ? 0.45 : 0.7);
+        case 'inc': return k * (W.incBase + W.incPhase * AI.phasesLeft(e)) + (e.G.maj3.includes('M12') ? 0.15 * k : 0);
+        case 'vp': return k; case 'gold': return k * (R === 3 ? W.goldR3 : W.gold); case 'ether': return k * W.ether; case 'robot': return k * W.robot;
+        case 'rev': return Math.min(k, 6 - p.rev) * W.rev; case 'draw': return k * (R === 3 ? W.cardR3 : W.card); case 'drawR': return k * (R === 3 ? W.drawRR3 : W.drawR);
       }
     }
-    if (t.startsWith('inf:')) return 0.95;
-    if (t.startsWith('seat:')) return R === 1 ? 1.7 : R === 2 ? 2.1 : 2.4;
-    if (t === 'spy') return e.G.phase === 'actions' ? 0.9 : 0.5;
-    if (t === 'contract' || t === 'contractTop') return R === 3 ? 0.6 : 0.9;
-    if (t === 'pick3contract') return 1.1;
-    if (t === 'validate') return 1.6;
-    if (t === 'search' || t === 'searchInv') return 0.8;
+    if (t.startsWith('inf:')) return W.infT;
+    if (t.startsWith('seat:')) return R === 1 ? W.seatT1 : R === 2 ? W.seatT2 : W.seatT3;
+    if (t === 'spy') return e.G.phase === 'actions' ? W.spyT : W.spyT * 0.55;
+    if (t === 'contract' || t === 'contractTop') return R === 3 ? W.kTR3 : W.kT;
+    if (t === 'pick3contract') return (R === 3 ? W.kTR3 : W.kT) + 0.2;
+    if (t === 'validate') return W.validT;
+    if (t === 'search' || t === 'searchInv') return W.searchT;
     if (t === 'refresh') return 0.1;
     if (t === 'slotbonus') return 0.6;
-    if (t.startsWith('revtile')) return 1.2;
+    if (t.startsWith('revtile')) return W.tileT;
     if (t.startsWith('playDisc')) return 0.8;
     if (t.includes('|')) return Math.max(...t.split('|').map(x => AI.tokValue(e, p, x)));
     if (t.startsWith('sp:')) return 1.2;
@@ -38,27 +48,27 @@ const AI = {
     if (c.kind === 'F') { v += AI.effValue(e, p, c.flash); if (c.boost) v += 0.5 * Math.max(0, AI.effValue(e, p, c.boost.eff) - c.boost.e * 1.1); }
     else { v += AI.effValue(e, p, c.fr[R - 1]); v += (3 - R) * 1.1 + 0.8; }
     v += c.badges.filter(b => ['arme', 'pers', 'cons'].includes(b)).length * 0.35;
-    const cost = c.cost * AI.W.gold + (c.ether || 0) * AI.W.ether;
-    return v - cost * 0.55 + 0.6;
+    const W = AI.K(p), cost = c.cost * (R === 3 ? W.goldR3 : W.gold) + (c.ether || 0) * W.ether;
+    return v - cost * W.cardCost + W.cardBase;
   },
   // ---------- évaluation d'état ----------
-  value(e, p) {
-    const G = e.G, R = G.round, W = AI.W, act = G.phase === 'actions';
-    let v = p.vp + p.gold * W.gold + p.ether * W.ether + p.robot * W.robot + p.rev * W.rev;
-    v += Math.min(p.hand.length, 6) * (R === 3 ? 0.15 : 0.35);
-    for (const f of FACS) { v += p.inf[f] * 0.45; if (p.inf[f] === 0) v -= 0.2; }
-    v += incomeValue(p.inc) * 0.3 * AI.phasesLeft(e) + p.inc * 0.03;
-    v += e.inventions(p) * 0.7 * (3 - R + (act ? 1 : 0)) * 0.5;
-    v += p.played.length * 0.55;
-    for (const k of p.ktr) if (k) v += e.contractOK(p, k, false) ? 1.3 : 0.4;
-    v += p.kval.length * 0.35 + p.tiles.length * 0.35;
-    if (act) v += p.em * 0.95;
+  value(e, p, W) {
+    const G = e.G, R = G.round, act = G.phase === 'actions'; W = W || AI.K(p);
+    let v = p.vp + p.gold * (R === 3 ? W.goldR3 : W.gold) + p.ether * W.ether + p.robot * W.robot + p.rev * W.rev;
+    v += Math.min(p.hand.length, 6) * (R === 3 ? W.handVR3 : W.handV);
+    for (const f of FACS) { v += p.inf[f] * W.infV; if (p.inf[f] === 0) v -= W.inf0; }
+    v += incomeValue(p.inc) * W.incV * AI.phasesLeft(e) + p.inc * 0.03;
+    v += e.inventions(p) * W.invV * (3 - R + (act ? 1 : 0)) * 0.5;
+    v += p.played.length * W.playedV;
+    for (const k of p.ktr) if (k) v += e.contractOK(p, k, false) ? W.kOK : W.kNo;
+    v += p.kval.length * W.kval + p.tiles.length * W.tilesV;
+    if (act) v += p.em * W.emV;
     // domination projetée
     if (act || G.phase === 'setup') {
       for (const f of FACS) {
         const list = e.P.map(q => { const d = e.domPoints(q, f); return { p: q, v: d.pts, tb: d.spies }; });
         const rk = e.rank(list); const me = rk.find(x => x.p === p);
-        if (me) v += me.rank === 1 ? (R === 3 ? 3.2 : 2.2) / Math.max(1, rk.filter(x => x.rank === 1).length * 0.7) : me.rank === 2 ? 0.8 : 0;
+        if (me) v += me.rank === 1 ? (R === 3 ? W.dom1R3 : W.dom1) / Math.max(1, rk.filter(x => x.rank === 1).length * 0.7) : me.rank === 2 ? W.dom2 : 0;
       }
     }
     // soutien projeté
@@ -66,13 +76,13 @@ const AI = {
     for (const r of e.regions()) {
       const rk = e.rank(e.P.map(q => ({ p: q, v: e.seatsIn(q, r) })));
       const me = rk.find(x => x.p === p);
-      if (me) v += (pts[me.rank - 1] || 0) * 0.85;
-      v += e.seatsIn(p, r) * (R < 2 ? 0.35 : 0.15);
+      if (me) v += (pts[me.rank - 1] || 0) * W.supW;
+      v += e.seatsIn(p, r) * (R < 2 ? W.seatEarly : W.seatLate);
     }
     // majorités à venir
     const ms = R <= 2 ? G.maj2.concat(G.maj3) : G.maj3.concat(['PERM']);
     for (const m of ms) {
-      const w = (R === 3 || (R === 2 && G.maj2.includes(m))) ? 0.75 : 0.3;
+      const w = (R === 3 || (R === 2 && G.maj2.includes(m))) ? W.majNear : W.majFar;
       const rk = e.rank(e.humans().map(q => ({ p: q, v: e.majValue(q, m) })));
       const me = rk.find(x => x.p === p);
       if (me) v += (me.rank === 1 ? 3 : me.rank === 2 ? 1 : 0) * w;
@@ -81,9 +91,9 @@ const AI = {
     return v;
   },
   score(e, p) { // valeur relative
-    const mine = AI.value(e, p);
-    const opps = e.humans().filter(q => q !== p).map(q => AI.value(e, q));
-    return mine - 0.25 * (opps.length ? Math.max(...opps) : 0);
+    const W = AI.K(p), mine = AI.value(e, p, W);
+    const opps = e.humans().filter(q => q !== p).map(q => AI.value(e, q, W));
+    return mine - W.oppW * (opps.length ? Math.max(...opps) : 0);
   },
   clone(e) {
     const G = e.G; const log = G.log; G.log = [];
@@ -98,6 +108,11 @@ const AI = {
 
   // ---------- décisions ----------
   async decide(e, p, q) {
+    const lv = AI.LVL[p.lvl] || AI.LVL.normale;
+    if (lv.rnd && !e.sim && q.k !== 'turn' && q.k !== 'payW' && q.o && q.o.length && Math.random() < lv.rnd) {
+      if (q.multi) return q.o.map(o => o.v).sort(() => Math.random() - 0.5).slice(0, q.multi);
+      return q.o[Math.floor(Math.random() * q.o.length)].v;
+    }
     const f = AI.H[q.k];
     if (f) return f(e, p, q);
     return AI.byEffect(e, p, q);
@@ -131,13 +146,13 @@ const AI = {
     },
     payW(e, p, q) { const plans = e.bestPlans(e.payPlans(p, q.g, q.e, q.inv, q.card)); return AI.H.pay(e, p, { o: plans.map(v => ({ v })) }); },
     pay(e, p, q) {
-      const key = pl => pl.g * AI.W.gold + pl.e * AI.W.ether + pl.robots * AI.W.robot + pl.d * 0.6;
+      const W = AI.K(p), key = pl => pl.g * (e.G.round === 3 ? W.goldR3 : W.gold) + pl.e * W.ether + pl.robots * W.robot + pl.d * 0.6;
       return q.o.map(o => o.v).sort((a, b) => key(a) - key(b))[0];
     },
     boost(e, p, q) {
       const c = C[q.card]; const val = AI.effValue(e, p, c.boost.eff);
-      const opt = q.o.map(o => o.v).sort((a, b) => (a.e * AI.W.ether + a.r * AI.W.robot) - (b.e * AI.W.ether + b.r * AI.W.robot))[0];
-      const cost = opt.e * AI.W.ether * 0.85 + opt.r * AI.W.robot;
+      const W = AI.K(p), opt = q.o.map(o => o.v).sort((a, b) => (a.e * W.ether + a.r * W.robot) - (b.e * W.ether + b.r * W.robot))[0];
+      const cost = opt.e * W.ether * 0.85 + opt.r * W.robot;
       return val > cost ? opt : null;
     },
     inf(e, p, q) {
@@ -222,7 +237,7 @@ const AI = {
     },
     tile(e, p, q) {
       let best = null, bv = q.opt ? 0.2 : -1e9;
-      for (const o of q.o) { const t = RT[o.v]; const v = AI.effValue(e, p, t.eff) - (q.opt ? e.tileCost(p, o.v, 0) * AI.W.rev : 0) + 0.3 + Math.random() * 0.2; if (v > bv) { bv = v; best = o.v; } }
+      for (const o of q.o) { const t = RT[o.v]; const v = AI.effValue(e, p, t.eff) - (q.opt ? e.tileCost(p, o.v, 0) * AI.K(p).rev : 0) + 0.3 + Math.random() * 0.2; if (v > bv) { bv = v; best = o.v; } }
       return best;
     },
     discard1(e, p, q) {
@@ -232,7 +247,7 @@ const AI = {
     discardX(e, p, q) { return q.o.map(o => o.v).filter(id => AI.cardValue(e, p, id) < 0).slice(0, 3); },
     pers2(e, p, q) {
       let best = null, bv = 0.3;
-      for (const o of q.o) { const a = o.v; const v = a.t === 'tile' ? AI.effValue(e, p, RT[a.id].eff) - e.tileCost(p, a.id, 0) * AI.W.rev * 0.6 + 0.4 : AI.effValue(e, p, K[p.ktr[a.i]].g) + 0.5; if (v > bv) { bv = v; best = a; } }
+      for (const o of q.o) { const a = o.v; const v = a.t === 'tile' ? AI.effValue(e, p, RT[a.id].eff) - e.tileCost(p, a.id, 0) * AI.K(p).rev * 0.6 + 0.4 : AI.effValue(e, p, K[p.ktr[a.i]].g) + 0.5; if (v > bv) { bv = v; best = a; } }
       return best;
     },
     validate(e, p, q) { let best = q.o[0].v, bv = -1e9; for (const o of q.o) { const v = AI.effValue(e, p, K[p.ktr[o.v]].g); if (v > bv) { bv = v; best = o.v; } } return best; },
@@ -258,6 +273,8 @@ const AI = {
     }
     for (const a of e.personalOptions(p)) cands.push({ t: 'pers', a });
     for (const fa of e.freeActions(p)) if (fa.w !== 'sci10') cands.push(fa);
+    // vendre une carte sans intérêt (1 or), puis rejouer le tour
+    if (!e.sim && p.hand.length && !p.automa) { const W = AI.K(p); const worst = p.hand.slice().sort((a, b) => AI.cardValue(e, p, a) - AI.cardValue(e, p, b))[0]; if (AI.cardValue(e, p, worst) < W.sellMin) return { t: 'sell', ids: [worst] }; }
     if (e.sim) { // dans une simulation : heuristique simple
       return cands.find(c => c.t === 'board') || { t: 'pass' };
     }
@@ -268,7 +285,7 @@ const AI = {
         if (mv.t === 'board') await e2.boardAction(p2, mv);
         else if (mv.t === 'pers') { await e2.doPersonal(p2, mv.a); const more = e2.personalOptions(p2); if (more.length) { const x = AI.H.pers2(e2, p2, { o: more.map(a => ({ v: a })) }); if (x) await e2.doPersonal(p2, x); } }
         else if (mv.t === 'free') await e2.doFree(p2, mv.w);
-      }) + (Math.random() - 0.5) * ({ facile: 1.8, difficile: 0.08 }[p.lvl] ?? AI.noise);
+      }) + (Math.random() - 0.5) * (AI.LVL[p.lvl] || AI.LVL.normale).noise;
       if (v > bv) { bv = v; best = mv; }
     }
     return best;
