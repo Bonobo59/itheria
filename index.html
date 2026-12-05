@@ -33,7 +33,9 @@ h1,h2,h3,.sc{font-family:'Marcellus SC',Georgia,serif;font-weight:400;letter-spa
 #menu{position:fixed;inset:0;overflow:auto;z-index:50;background:radial-gradient(ellipse at 50% 0,rgba(80,40,90,.35),transparent 60%),linear-gradient(180deg,#1f1222,#140a16)}
 .mwrap{max-width:1060px;margin:0 auto;padding:16px 14px 34px}
 .mhero{text-align:center;padding:30px 12px 22px;margin-bottom:18px;border-radius:18px;background:linear-gradient(180deg,rgba(26,13,30,.55),rgba(26,13,30,.9)),url(img/b/art.webp) 50% 30%/cover no-repeat;border:1px solid var(--line);box-shadow:0 10px 34px rgba(0,0,0,.55)}
-.mhero .logo{width:min(420px,78vw);border-radius:8px;filter:drop-shadow(0 6px 16px rgba(0,0,0,.7))}
+.mhero .hrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.mhero .box{display:block;width:min(340px,58vw);height:auto;filter:drop-shadow(0 12px 22px rgba(0,0,0,.75))}
+.mhero .pub{justify-self:end;align-self:end;width:min(96px,16vw);margin-right:6px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
 .mhero .tagline{color:#e9dccb;margin:10px 0 0;font-size:15px;text-shadow:0 1px 4px #000}
 .hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 .hcol{display:flex;flex-direction:column;gap:14px}
@@ -81,7 +83,7 @@ input[type=text]{background:#1b1020;border:1px solid var(--line);color:var(--ink
 <div id="menu">
   <div class="mwrap">
     <div class="mhero">
-      <img class="logo" src="img/b/logo.webp" alt="ITHERIA">
+      <div class="hrow"><span></span><img class="box" src="img/b/box.webp" alt="ITHERIA — boîte du jeu"><a class="pub" href="https://www.supermeeple.com" target="_blank" rel="noopener"><img src="img/b/supermeeple.webp" alt="Super Meeple" style="width:100%;display:block"></a></div>
       <p class="tagline">Un jeu d'Arnaud Gransagne et Rémi Mathieu — illustrations de Marina Coudray et Iris Winker</p>
     </div>
     <div class="hgrid">
