@@ -153,10 +153,10 @@ function pickSet() {
 function renderAssets(me) {
   const ps = pickSet();
   const cls = (k, v) => ps.k && (ps.k === k || (k === 'tile' && ps.k === 'turnTile')) && ps.vals.has(v) ? 'pick' : '';
-  $('#majA').innerHTML = `<h4>Majorités</h4><div class="agrid g2">${G.maj2.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" alt="">M2</figure>`).join('')}${G.maj3.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" alt="">M3</figure>`).join('')}<figure title="Tuile permanente (manche III) : contrats validés ou tuiles Révolte selon le camp majoritaire">+ tuile permanente (M3)</figure></div>`;
+  $('#majA').innerHTML = `<h4>Majorités</h4><div class="agrid g2">${G.maj2.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" data-maj="${m}" data-mr="2" alt="">M2</figure>`).join('')}${G.maj3.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" data-maj="${m}" data-mr="3" alt="">M3</figure>`).join('')}<figure title="Tuile permanente (manche III) : contrats validés ou tuiles Révolte selon le camp majoritaire">+ tuile permanente (M3)</figure></div>`;
   $('#tilesA').innerHTML = `<h4>Tuiles Révolte <small>${G.tiles.length}</small></h4><div class="agrid g3">${G.tiles.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-tile="${id}" class="${cls('tile', id)}${E.tileAccess(me, id) ? '' : ' off'}" alt="">`).join('')}</div>`;
   const deckPick = ps.k === 'river' && pending.q.o.some(o => o.v[0] === '_');
-  $('#riverA').innerHTML = `<h4>Rivière <small>défausse ${G.discard.length}</small></h4><div class="rgrid"><div class="deckc"><img src="img/c/back.webp" data-deck="1" class="${deckPick ? 'pick' : ''}" alt="Pioche" title="Pioche"></div>${G.river.map((id, i) => `<div class="rc" style="grid-row:${i + 1}"><img src="img/c/${id}.webp" data-zoom="img/c/${id}.webp" data-river="${id}" class="${cls('river', id)}" alt="${esc(C[id].name)}"></div>`).join('')}</div>`;
+  $('#riverA').innerHTML = `<h4>Rivière <small>défausse ${G.discard.length}</small></h4><div class="rgrid"><div class="deckc"><img src="img/c/back.webp" data-deck="1" class="${deckPick ? 'pick' : ''}" alt="Pioche" title="Pioche"></div>${G.river.map((id, i) => `<div class="rc" style="grid-row:${Math.floor(i / 2) + 1};grid-column:${i % 2 + 2}"><img src="img/c/${id}.webp" data-zoom="img/c/${id}.webp" data-river="${id}" class="${cls('river', id)}" alt="${esc(C[id].name)}"></div>`).join('')}</div>`;
   $('#kA').innerHTML = `<h4>Contrats <small>pioche ${G.kpile[G.round].length}</small></h4><div class="agrid g2">${G.kpub.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-k="${id}" class="${cls('contract', id)}" title="${esc(CONTRACT_TXT[id])}" alt="">`).join('')}</div>`;
 }
 document.addEventListener('click', ev => {
@@ -245,7 +245,11 @@ function renderBoard() {
     G.spies[z].forEach((pi, j) => { seenS[pi] = (seenS[pi] || 0) + 1; const n = A.slots.length, sl = A.slots[j % n], k = Math.floor(j / n), cx = sl[0] + k * 14, cy = sl[1] - k * 12; h += `<img class="spy" data-key="s:${z}:${pi}:${seenS[pi]}" data-p="${pi}" data-b="-50%" src="${mimg('spy', G.players[pi].color)}" style="left:${px(cx)};top:${py(cy)}" alt="">`; });
   }
   // zones espions cliquables quand il faut en choisir une
-  if (pending && pending.q.k === 'spyZone') pending.q.o.forEach((o, i) => { const b = SA[o.v] && SA[o.v].box; if (b) h += `<div class="szone" data-szi="${i}" style="left:${px(b[0])};top:${py(b[1])};width:${b[2] / S * 100}%;height:${b[3] / S * 100}%"><span>${esc(o.l)}</span></div>`; });
+  if (pending && pending.q.k === 'spyZone') {
+    const [ox, oy] = OFF();
+    h += `<svg class="szsvg" viewBox="${ox} ${oy} ${S} ${S}">${pending.q.o.map((o, i) => { const A = SA[o.v]; if (!A) return ''; const pts = []; for (let j = 0; j < A.poly.length; j += 2) pts.push(A.poly[j] + ',' + A.poly[j + 1]); return `<polygon class="szp" data-szi="${i}" points="${pts.join(' ')}"/>`; }).join('')}</svg>`;
+    pending.q.o.forEach((o, i) => { const A = SA[o.v]; if (A) { const ys = A.poly.filter((v, j) => j % 2), xs = A.poly.filter((v, j) => !(j % 2)); h += `<div class="szlab" data-szi="${i}" style="left:${px((Math.min(...xs) + Math.max(...xs)) / 2)};top:${py(Math.min(...ys))}">${esc(o.l)}</div>`; } });
+  }
   // sièges
   for (const r in G.asm) G.asm[r].forEach((s, si) => { if (s.o !== null) h += `<img class="seatm" data-key="t:${G.round > 2 ? 3 : 1}:${r}:${si}:${s.o}" data-p="${s.o}" data-b="-50%" data-rot="${s.a || 0}" src="${mimg('seat', G.players[s.o].color)}" style="left:${px(s.x)};top:${py(s.y)};transform:translate(-50%,-50%) rotate(${s.a || 0}deg)" title="${esc(G.players[s.o].name)}" alt="">`; });
   // pistes
@@ -270,7 +274,7 @@ function renderBoard() {
   if (lawId) h += `<img class="lawc" src="img/c/law_${lawId}.webp" data-zoom="img/c/law_${lawId}.webp" style="left:${px(1397)};top:${py(1532)};${G.law ? '' : 'opacity:.8'}" alt="Loi">`;
   const prevMk = {}; b.querySelectorAll('[data-mk]').forEach(el => prevMk[el.dataset.mk] = { l: el.style.left, t: el.style.top, v: el.dataset.v });
   const tpl = document.createElement('div'); tpl.innerHTML = h;
-  const idOf = (n, i) => n.dataset.key || n.dataset.mk || (n.dataset.k && 'p:' + n.dataset.k) || (n.dataset.r && 'r:' + n.dataset.r) || n.className.split(' ')[0] + ':' + i;
+  const idOf = (n, i) => n.dataset.key || n.dataset.mk || (n.dataset.k && 'p:' + n.dataset.k) || (n.dataset.r && 'r:' + n.dataset.r) || (n.getAttribute('class') || '').split(' ')[0] + ':' + i;
   const old = new Map(); [...b.children].forEach((e, i) => old.set(e.dataset.id || idOf(e, i), e));
   [...tpl.children].forEach((n, i) => {
     const id = idOf(n, i); n.dataset.id = id;
@@ -427,7 +431,7 @@ function animateNew(b) {
   prevKeys = keys;
 }
 $('#board').addEventListener('click', ev => {
-  const sz = ev.target.closest('.szone');
+  const sz = ev.target.closest('[data-szi]');
   if (sz && pending && pending.q.k === 'spyZone') return resolve(pending.q.o[+sz.dataset.szi].v);
   const rg = ev.target.closest('.reg');
   if (rg && pending && pending.q.k === 'seat') {
@@ -560,7 +564,7 @@ let zoomT = null, zoomEl = null;
 document.addEventListener('mouseover', ev => {
   const im = ev.target.closest('[data-zoom]'); const z = $('#zoom');
   if (im === zoomEl) return;
-  zoomEl = im; clearTimeout(zoomT); z.style.display = 'none';
+  zoomEl = im; clearTimeout(zoomT); z.style.display = 'none'; $('#zinfo').style.display = 'none';
   if (!im) return;
   zoomT = setTimeout(() => {
     if (zoomEl !== im || !document.body.contains(im)) return;
@@ -571,8 +575,21 @@ document.addEventListener('mouseover', ev => {
     if (x + big > innerWidth - 8) x = Math.max(8, innerWidth - big - 8);
     let y = Math.min(window.innerHeight - big * 1.45, Math.max(8, r.top - 40));
     z.style.left = x + 'px'; z.style.top = y + 'px';
+    if (im.dataset.maj) majInfo(im.dataset.maj, +im.dataset.mr, x, big, z);
   }, 750);
 });
+function majInfo(m, rd, x, big, z) {
+  const zi = $('#zinfo'), hs = G.players.filter(q => !q.automa);
+  const list = hs.map(q => ({ q, p: q, v: E.majValue(q, m) })).sort((a, b) => b.v - a.v);
+  const rk = new Map(E.rank(list).map(x => [x.p, x.rank]));
+  const rows = list.map(o => { const rank = rk.get(o.q) || '–'; const pts = rank === 1 ? 3 : rank === 2 ? 1 : 0; return `<tr><td class="rk">${rank}</td><td><span class="fdot" style="background:${o.q.color}"></span>${esc(o.q.name)}${o.q.i === ME ? ' <small>(vous)</small>' : ''}</td><td class="v">${o.v}</td><td class="pt">${pts ? '+' + pts + ' PV' : ''}</td></tr>`; }).join('');
+  const th = G.automa && MAJ[m].t2 ? `<p class="th">À 2 joueurs : il faut au moins ${MAJ[m].t2[rd === 2 ? 0 : 1]} pour marquer.</p>` : '';
+  zi.innerHTML = `<h4>${esc(MAJ[m].txt)}</h4><p class="when">Décomptée en fin de manche ${rd === 2 ? 'II' : 'III'} · 1er : 3 PV · 2e : 1 PV</p><table>${rows}</table>${th}<p class="note">Classement actuel. Égalité : même rang ; à 0, on ne marque rien.</p>`;
+  zi.style.width = big + 'px'; zi.style.left = x + 'px'; zi.style.display = 'block';
+  const zr = z.getBoundingClientRect(); let top = (zr.height ? zr.bottom : parseFloat(z.style.top) + big * 0.7) + 8;
+  if (top + zi.offsetHeight > innerHeight - 8) top = Math.max(8, parseFloat(z.style.top) - zi.offsetHeight - 8);
+  zi.style.top = top + 'px';
+}
 // ---------- fenêtres ----------
 function modal(html) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="in"><button class="x">Fermer</button>${html}</div>`; m.onclick = ev => { if (ev.target === m || ev.target.classList.contains('x')) m.remove(); }; document.body.appendChild(m); return m; }
 $('#bAid').onclick = () => modal(`<h2>Aide de jeu</h2><div class="aid"><img src="img/b/aid1.webp" alt=""><img src="img/b/aid2.webp" alt=""></div><h3>Pistes d'influence</h3><p>${FACS.map(f => `<b style="color:${FAC_COL[f]}">${FAC_NAME[f]}</b> : ${PW_LV[f][0]} → ${PW_TXT[f][0]} · ${PW_LV[f][1]} → ${PW_TXT[f][1]}`).join('<br>')}</p>`);
