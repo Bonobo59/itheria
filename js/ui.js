@@ -161,7 +161,7 @@ function pickSet() {
 function renderAssets(me) {
   const ps = pickSet();
   const cls = (k, v) => ps.k && (ps.k === k || (k === 'tile' && ps.k === 'turnTile')) && ps.vals.has(v) ? 'pick' : '';
-  $('#majA').innerHTML = `<h4>Majorités</h4><div class="agrid g2">${G.maj2.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" data-maj="${m}" data-mr="2" alt="">M2</figure>`).join('')}${G.maj3.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" data-maj="${m}" data-mr="3" alt="">M3</figure>`).join('')}<figure title="Tuile permanente (manche III) : contrats validés ou tuiles Révolte selon le camp majoritaire">+ tuile permanente (M3)</figure></div>`;
+  $('#majA').innerHTML = `<h4>Majorités</h4><div class="agrid g2">${G.maj2.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" data-maj="${m}" data-mr="2" alt="">M2</figure>`).join('')}${G.maj3.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" data-maj="${m}" data-mr="3" alt="">M3</figure>`).join('')}<figure><img src="img/c/PERM.webp" data-zoom="img/c/PERM.webp" data-maj="PERM" data-mr="3" alt="Tuile permanente">Permanente</figure></div>`;
   $('#tilesA').innerHTML = `<h4>Tuiles Révolte <small>${G.tiles.length}</small></h4><div class="agrid g3">${G.tiles.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-tile="${id}" class="${cls('tile', id)}${E.tileAccess(me, id) ? '' : ' off'}" alt="">`).join('')}</div>`;
   const deckPick = ps.k === 'river' && pending.q.o.some(o => o.v[0] === '_');
   $('#riverA').innerHTML = `<h4>Rivière <small>défausse ${G.discard.length}</small></h4><div class="rgrid"><div class="deckc"><img src="img/c/back.webp" data-deck="1" class="${deckPick ? 'pick' : ''}" alt="Pioche" title="Pioche"></div>${G.river.map((id, i) => `<div class="rc" style="grid-row:${Math.floor(i / 2) + 1};grid-column:${i % 2 + 2}"><img src="img/c/${id}.webp" data-zoom="img/c/${id}.webp" data-river="${id}" class="${cls('river', id)}" alt="${esc(C[id].name)}"></div>`).join('')}</div>`;
@@ -649,8 +649,9 @@ function majInfo(m, rd, x, big, z) {
   const list = hs.map(q => ({ q, p: q, v: E.majValue(q, m) })).sort((a, b) => b.v - a.v);
   const rk = new Map(E.rank(list).map(x => [x.p, x.rank]));
   const rows = list.map(o => { const rank = rk.get(o.q) || '–'; const pts = rank === 1 ? 3 : rank === 2 ? 1 : 0; return `<tr><td class="rk">${rank}</td><td><span class="fdot" style="background:${o.q.color}"></span>${esc(o.q.name)}${o.q.i === ME ? ' <small>(vous)</small>' : ''}</td><td class="v">${o.v}</td><td class="pt">${pts ? '+' + pts + ' PV' : ''}</td></tr>`; }).join('');
-  const th = G.automa && MAJ[m].t2 ? `<p class="th">À 2 joueurs : il faut au moins ${MAJ[m].t2[rd === 2 ? 0 : 1]} pour marquer.</p>` : '';
-  zi.innerHTML = `<h4>${esc(MAJ[m].txt)}</h4><p class="when">Décomptée en fin de manche ${rd === 2 ? 'II' : 'III'} · 1er : 3 PV · 2e : 1 PV</p><table>${rows}</table>${th}<p class="note">Classement actuel. Égalité : même rang ; à 0, on ne marque rien.</p>`;
+  const M = m === 'PERM' ? { txt: 'Tuile permanente : ' + ({ L: 'tuiles Révolte possédées (camp Invisibles / Insurgés majoritaire)', R: 'contrats validés (camp Scientistes / Orfèvres majoritaire)', X: 'tuiles Révolte + contrats validés (selon le camp majoritaire de l\u2019Assemblée en manche III)' })[E.permSide()] } : MAJ[m];
+  const th = G.automa && M.t2 ? `<p class="th">À 2 joueurs : il faut au moins ${M.t2[rd === 2 ? 0 : 1]} pour marquer.</p>` : '';
+  zi.innerHTML = `<h4>${esc(M.txt)}</h4><p class="when">Décomptée en fin de manche ${rd === 2 ? 'II' : 'III'} · 1er : 3 PV · 2e : 1 PV</p><table>${rows}</table>${th}<p class="note">Classement actuel. Égalité : même rang ; à 0, on ne marque rien.</p>`;
   zi.style.width = big + 'px'; zi.style.left = x + 'px'; zi.style.display = 'block';
   const zr = z.getBoundingClientRect(); let top = (zr.height ? zr.bottom : parseFloat(z.style.top) + big * 0.7) + 8;
   if (top + zi.offsetHeight > innerHeight - 8) top = Math.max(8, parseFloat(z.style.top) - zi.offsetHeight - 8);
