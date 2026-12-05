@@ -232,8 +232,10 @@ main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:
 #hand{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #hand img{width:100%}
 #hand.keep img{cursor:pointer}
+#hand.keep img:hover{transform:translateY(-3px)}
+.kok{background:linear-gradient(180deg,#f7e9c6,#dcbf86)!important;color:#2a1606!important;font-weight:700;font-size:16px;padding:10px 26px!important;border:1px solid #fff!important;box-shadow:0 0 0 2px var(--gold2),0 0 18px rgba(241,212,140,.7);animation:glow2 1.4s infinite}
+.kcnt{color:var(--mute);font-size:14px}
 #hand.keep img.sel{outline:3px solid var(--gold2);outline-offset:2px}
-#hand.keep img:not(.sel){filter:brightness(.7)}
 .keepbar{display:flex;gap:10px;align-items:center;margin-top:8px}
 #hand.choosing img.play{animation:glow2 1.4s infinite}
 @keyframes glow2{50%{outline-color:#fff}}
@@ -262,6 +264,8 @@ main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:
 .maj{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}
 .maj figure{margin:0;text-align:center;font-size:12px;color:var(--mute)}
 .maj img{width:116px;border-radius:6px;cursor:default}
+.kts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ktc{width:96px;aspect-ratio:280/185;border-radius:6px;background-size:107.1% auto;background-position:50% 18.1%;background-repeat:no-repeat;box-shadow:0 2px 6px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.6);cursor:zoom-in}
 #zinfo{position:fixed;z-index:71;pointer-events:none;display:none;background:#1d1120;border:1px solid var(--gold);border-radius:12px;padding:10px 12px;box-shadow:0 20px 60px rgba(0,0,0,.8);font-size:14px}
 #zinfo h4{margin:0 0 4px;font:17px 'Marcellus SC',serif;color:var(--gold2)}
 #zinfo .when,#zinfo .note,#zinfo .th{margin:2px 0 6px;color:var(--mute);font-size:12.5px}

@@ -229,7 +229,7 @@ function renderBoard() {
     for (const o of occ) {
       const pl = G.players[o.p];
       for (let j = 0; j < o.n; j++) {
-        let cx = x + w * 0.22 + i * w * 0.13, cy = y + hh * 0.62;
+        let cx = x + w * 0.13 + i * w * 0.11, cy = y + hh * 0.62;
         if (sp.dual) cx = o.side === sp.dual[0] ? x + w * 0.12 + j * w * 0.08 : x + w * 0.78 + j * w * 0.08;
         if (sp.inf) cx = x + w * 0.12 + (i % 8) * w * 0.1;
         h += `<img class="mee" data-key="e:${k}:${o.p}:${occ.indexOf(o)}:${j}" data-p="${o.p}" data-b="-62%" src="${mimg((i % 2) ? 'em2' : 'em1', pl.color)}" style="left:${px(cx)};top:${py(cy)}" alt="">`;
@@ -479,9 +479,9 @@ function render() {
   const playable = choosing ? new Set(pending.q.o.map(o => o.v)) : new Set();
   if (pending && pending.q.k === 'keep4' && keepSel) {
     const q = pending.q;
-    $('#me').innerHTML = `<h3>Votre main <small>main de départ : gardez 4 cartes</small></h3><div class="cards keep" id="hand">${q.o.map(o => `<img src="${o.img}" data-zoom="${o.img}" data-k="${o.v}" class="${keepSel.has(o.v) ? 'sel' : ''}" alt="${esc(o.l)}">`).join('')}</div><div class="keepbar"><button class="opt" id="kOk" ${keepSel.size === 4 ? '' : 'disabled'}>Garder ces 4 cartes (${keepSel.size}/4)</button></div>`;
+    $('#me').innerHTML = `<h3>Votre main <small>main de départ : gardez 4 cartes</small></h3><div class="cards keep" id="hand">${q.o.map(o => `<img src="${o.img}" data-zoom="${o.img}" data-k="${o.v}" class="${keepSel.has(o.v) ? 'sel' : ''}" alt="${esc(o.l)}">`).join('')}</div><div class="keepbar">${keepSel.size === 4 ? '<button class="opt kok" id="kOk">Valider ?</button>' : `<span class="kcnt">${keepSel.size}/4 cartes choisies</span>`}</div>`;
     $('#hand').onclick = ev => { const im = ev.target.closest('img[data-k]'); if (!im) return; const v = im.dataset.k; if (keepSel.has(v)) keepSel.delete(v); else if (keepSel.size < 4) keepSel.add(v); render(); };
-    $('#kOk').onclick = () => { if (keepSel.size !== 4) return; const v = [...keepSel]; keepSel = null; resolve(v); };
+    if ($('#kOk')) $('#kOk').onclick = () => { if (keepSel.size !== 4) return; const v = [...keepSel]; keepSel = null; resolve(v); };
   } else {
   const srcRect = {}; document.querySelectorAll('#riverA img[data-river]').forEach(e => srcRect[e.dataset.river] = e.getBoundingClientRect());
   const deckEl = document.querySelector('#riverA img[data-deck]'), deckRect = deckEl && deckEl.getBoundingClientRect();
@@ -520,7 +520,7 @@ function playerCard(q) {
   <div class="plh"><img class="av" src="${mimg('em1', q.color)}" alt=""><div class="nm">${esc(q.name)}${q.i === ME ? ' <span style="font-size:14px;color:var(--mute)">(vous)</span>' : ''}<small>${st || '&nbsp;'}</small></div><span class="chip inch" data-r="inc" title="Revenu">${IC.inc}${incomeValue(q.inc)}</span><div class="vpb" data-r="vp" title="Points de victoire">${IC.vp}${q.vp}</div></div>
   <div class="chips"><span class="chip" data-r="gold" title="Or">${IC.gold}${q.gold}</span><span class="chip" data-r="ether" title="Éther">${IC.ether}${q.ether}</span><span class="chip" data-r="robot" title="Robots">${IC.robot}${q.robot}</span><span class="chip" data-r="rev" title="Révolte">${IC.rev}${q.rev}</span></div>
   <div class="chips"><span class="chip" title="Émissaires restants"><img src="${mimg('em1', q.color)}" alt="">${q.em}</span><span class="chip" title="Espions posés / disponibles"><img src="${mimg('spy', q.color)}" alt="">${E.spiesOn(q)}/${E.spMax(q)}</span><span class="chip" data-r="draw" title="Cartes en main">${IC.card}${q.hand.length}</span></div>
-  <div class="badges">${['arme', 'pers', 'cons', 'gear', 'INV', 'SCI', 'ORF', 'INS'].map(b => { const n = E.badgeCount(q, b); return n ? `<span title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n > 1 ? '×' + n : ''}</span>` : ''; }).join('') || '<span class="note" style="font-weight:400">Aucun badge</span>'}</div></div>`;
+  <div class="badges">${['arme', 'pers', 'cons', 'gear', 'INV', 'SCI', 'ORF', 'INS'].map(b => { const n = E.badgeCount(q, b); return n ? `<span title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n > 1 ? '×' + n : ''}</span>` : ''; }).join('') || '<span class="note" style="font-weight:400">Aucun badge</span>'}</div>${q.ktr.some(Boolean) ? `<div class="kts">${q.ktr.filter(Boolean).map(id => `<span class="ktc" data-zoom="img/t/${id}.webp" title="${esc(CONTRACT_TXT[id])}" style="background-image:url(img/t/${id}.webp)"></span>`).join('')}</div>` : ''}</div>`;
 }
 const REV_POS = [[945, 645], [915, 590], [945, 540], [915, 490], [945, 440], [915, 385], [945, 335]];
 function tableau(q) {
