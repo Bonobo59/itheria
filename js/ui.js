@@ -197,6 +197,12 @@ function toast(m) { const t = $('#tip'); t.hidden = false; t.textContent = m; t.
 
 // ---------- plateau ----------
 const S = BOARD.size;
+// jetons cylindriques (influence / revenu / PV) : SVG inline, aucune image à charger
+{ const sh = (h, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(h.substr(i, 2), 16) * f).toString(16).padStart(2, '0')).join('');
+  const svg = c => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 220"><path d="M8 84 V138 A92 74 0 0 0 192 138 V84 Z" fill="${sh(c, .55)}" stroke="#000" stroke-width="7" stroke-linejoin="round"/><ellipse cx="100" cy="84" rx="92" ry="74" fill="${c}" stroke="#000" stroke-width="7"/><ellipse cx="100" cy="84" rx="87" ry="69" fill="none" stroke="${sh(c, .6)}" stroke-width="5"/></svg>`;
+  const st = document.createElement('style');
+  st.textContent = ':root{' + PCOLORS.map(o => `--t${o.c.slice(1)}:url("data:image/svg+xml;base64,${btoa(svg(o.c))}")`).join(';') + '}';
+  document.head.appendChild(st); }
 const OFF = () => (G && G.bk === '4') ? BOARD.off4 : BOARD.off;
 const px = (x) => ((x - OFF()[0]) / S * 100) + '%';
 const py = (y) => ((y - OFF()[1]) / S * 100) + '%';
@@ -238,14 +244,14 @@ function renderBoard() {
     G.spies[z].forEach((pi, j) => { seenS[pi] = (seenS[pi] || 0) + 1; const cx = pos[0] - 60 + (j % 4) * 40, cy = pos[1] + 90 + Math.floor(j / 4) * 55; h += `<img class="spy" data-key="s:${z}:${pi}:${seenS[pi]}" data-p="${pi}" data-b="-80%" src="${mimg('spy', G.players[pi].color)}" style="left:${px(cx)};top:${py(cy)}" alt="">`; });
   }
   // sièges
-  for (const r in G.asm) G.asm[r].forEach((s, si) => { if (s.o !== null) h += `<img class="seatm" data-key="t:${G.round > 2 ? 3 : 1}:${r}:${si}:${s.o}" data-p="${s.o}" data-b="-50%" src="${mimg('seat', G.players[s.o].color)}" style="left:${px(s.x)};top:${py(s.y)}" title="${esc(G.players[s.o].name)}" alt="">`; });
+  for (const r in G.asm) G.asm[r].forEach((s, si) => { if (s.o !== null) h += `<img class="seatm" data-key="t:${G.round > 2 ? 3 : 1}:${r}:${si}:${s.o}" data-p="${s.o}" data-b="-50%" data-rot="${s.a || 0}" src="${mimg('seat', G.players[s.o].color)}" style="left:${px(s.x)};top:${py(s.y)};transform:translate(-50%,-50%) rotate(${s.a || 0}deg)" title="${esc(G.players[s.o].name)}" alt="">`; });
   // pistes
   const hs = G.players.filter(q => !q.automa);
   hs.forEach((q, qi) => {
     const off = (qi - (hs.length - 1) / 2) * 26;
-    for (const f of FACS) { const [x, y] = polar(BOARD.infX[f][q.inf[f]], 1062 + off); h += `<div class="tok inf" data-mk="inf:${q.i}:${f}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:url(img/m/tok_${q.color.slice(1)}.svg)" title="${esc(q.name)} : influence ${FAC_NAME[f]} ${q.inf[f]}"></div>`; }
-    { const [x, y] = polar(7200 - (2320 + q.inc * 117), 1168 + off * 0.8); h += `<div class="tok incm" data-mk="inc:${q.i}" data-v="${incomeValue(q.inc)}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:url(img/m/tok_${q.color.slice(1)}.svg)" title="${esc(q.name)} : revenu ${incomeValue(q.inc)}"></div>`; }
-    { let xp = (420 + (q.vp - 5) * 118.9) % 7200; if (xp < 0) xp += 7200; const [x, y] = polar(7200 - xp, 1238 + off * 0.6); h += `<div class="tok vpm" data-mk="vp:${q.i}" data-v="${q.vp}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:url(img/m/tok_${q.color.slice(1)}.svg)" title="${esc(q.name)} : ${q.vp} PV"><span>${q.vp}</span></div>`; }
+    for (const f of FACS) { const [x, y] = polar(BOARD.infX[f][q.inf[f]], 1062 + off); h += `<div class="tok inf" data-mk="inf:${q.i}:${f}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : influence ${FAC_NAME[f]} ${q.inf[f]}"></div>`; }
+    { const [x, y] = polar(7200 - (2320 + q.inc * 117), 1168 + off * 0.8); h += `<div class="tok incm" data-mk="inc:${q.i}" data-v="${incomeValue(q.inc)}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : revenu ${incomeValue(q.inc)}"></div>`; }
+    { let xp = (420 + (q.vp - 5) * 118.9) % 7200; if (xp < 0) xp += 7200; const [x, y] = polar(7200 - xp, 1238 + off * 0.6); h += `<div class="tok vpm" data-mk="vp:${q.i}" data-v="${q.vp}" style="left:${px(x)};top:${py(y)};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : ${q.vp} PV"><span>${q.vp}</span></div>`; }
   });
   // zones de l'Assemblée cliquables pour poser un siège
   if (pending && pending.q.k === 'seat') {
@@ -334,7 +340,14 @@ io.onCardEnd = async (p) => {
   if (dst && !RM()) { const d = dst.getBoundingClientRect(); await stage.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left + d.width / 2 - r.left - r.width / 2}px,${d.top + 20 - r.top - r.height / 2}px) scale(.12)`, opacity: 0 }], { duration: 600 * spd(), easing: 'ease-in' }).finished; }
   stage.style.display = 'none';
 };
+io.onPlace = async (p, k) => {
+  if (FAST()) return;
+  render();
+  if (RM()) return;
+  await sleep(1350 * spd());
+};
 function fxOrigin(anim) {
+  if (anim.zone === 'space') { const sp = E.spaces()[anim.space]; if (sp && sp.bb) return boardPt(sp.bb[0] + sp.bb[2] / 2, sp.bb[1] + sp.bb[3] / 2); }
   const r = stage.querySelector('img').getBoundingClientRect(), c = C[anim.card];
   let fx, fy;
   if (anim.zone === 'boost') { fx = .55 + (anim.i % 3) * .14; fy = .9; }
@@ -376,10 +389,10 @@ io.onFx = async (type, p, d, anim) => {
     const n = Math.min(d.k || 1, 4);
     for (let i = 0; i < n; i++) { setTimeout(() => flyIcon(RES_ICON(d.r), o, tgt, 38), i * 140); }
     if (d.r === 'vp') { const t = tgt && tgt.getBoundingClientRect(); if (t) setTimeout(() => floatText(t.left + t.width / 2, t.top, '+' + d.k + ' PV'), 700 * spd()); }
-    await sleep((850 + n * 140) * spd());
+    await sleep((1150 + n * 140) * spd());
     return;
   }
-  await sleep(650 * spd());
+  await sleep((type === 'seat' ? 1400 : 1150) * spd());
 };
 function showBoost(p, q) {
   const bz = stage.querySelector('.bz');
@@ -400,7 +413,7 @@ function animateNew(b) {
       const src = document.querySelector(`#players .pl[data-p="${el.dataset.p}"] .av`) || document.querySelector(`#players .pl[data-p="${el.dataset.p}"]`);
       const r1 = el.getBoundingClientRect(); let dx = 0, dy = -120;
       if (src) { const r0 = src.getBoundingClientRect(); dx = (r0.left + r0.width / 2) - (r1.left + r1.width / 2); dy = (r0.top + r0.height / 2) - (r1.top + r1.height / 2); }
-      const base = `translate(-50%,${el.dataset.b})`;
+      const base = `translate(-50%,${el.dataset.b})${el.dataset.rot ? ` rotate(${el.dataset.rot}deg)` : ''}`;
       el.animate([
         { transform: `translate(${dx}px,${dy}px) ${base} scale(1.8)`, opacity: 0.2 },
         { transform: `translate(${dx * 0.35}px,${dy * 0.35 - 60}px) ${base} scale(1.5)`, opacity: 1, offset: 0.6 },

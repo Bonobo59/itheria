@@ -37,7 +37,7 @@ class Engine {
     if (G.automa) G.players.push(Engine.newPlayer(2, 'Automa', PCOLORS.find(c => !opts.players.some(p => p.color === c.c)).c, true, true));
     // assemblée
     G.asm = {};
-    for (const r of ['SCI', 'ORF', 'INS']) G.asm[r] = BOARD.seats[bk][r].map(s => ({ c: s[2], o: null, x: s[0], y: s[1] }));
+    for (const r of ['SCI', 'ORF', 'INS']) G.asm[r] = BOARD.seats[bk][r].map(s => ({ c: s[2], o: null, x: s[0], y: s[1], a: s[3] || 0 }));
     // pioche faction + inventions
     G.deck = shuffle(G, Object.keys(C).filter(id => C[id].kind !== 'S'));
     // contrats
@@ -690,12 +690,17 @@ class Engine {
     const f = mv.side;
     this.log(`${p.name} place ${sp.n} émissaire${sp.n > 1 ? 's' : ''} chez les ${FAC_NAME[f]}${mv.robots ? ' (avec ' + mv.robots + ' robots)' : ''}.`, p);
     if (G.reserve[mv.k] === p.i) { p.gold++; delete G.reserve[mv.k]; }
+    // animation de pose des émissaires, puis chaque effet s'anime l'un après l'autre
+    const prevAnim = this.anim;
+    if (!this.sim && this.io && this.io.onPlace) await this.io.onPlace(p, mv.k);
+    if (!this.sim && this.io) this.anim = { zone: 'space', space: mv.k, i: 0, p: p.i };
     // pouvoirs à la pose d'émissaire
     if (this.law('INV13')) { const z = f === 'INV' ? null : f; if (z && this.spiesAt(p, z)) this.drawDeck(p); }
     if (this.hasPower(p, 'psycho')) await SPECIALS._psycho(this, p);
     // effets
     if (sp.dual) await this.placeSeat(p, f);
     else await this.applyEff(p, sp.e);
+    this.anim = prevAnim;
     // jouer une carte
     if (!p.automa) {
       const ids = this.playableAfter(p, f, sp);
@@ -964,7 +969,7 @@ class Engine {
   async phaseRevolte() {
     const G = this.G;
     this.log('Révolte ! Tous les sièges sont retirés, la cité change de visage.');
-    G.asm = { L: BOARD.seats.III.L.map(s => ({ c: 'L', o: null, x: s[0], y: s[1] })), R: BOARD.seats.III.R.map(s => ({ c: 'R', o: null, x: s[0], y: s[1] })) };
+    G.asm = { L: BOARD.seats.III.L.map(s => ({ c: 'L', o: null, x: s[0], y: s[1], a: s[3] || 0 })), R: BOARD.seats.III.R.map(s => ({ c: 'R', o: null, x: s[0], y: s[1], a: s[3] || 0 })) };
     G.tiles = G.tiles3.slice();
   }
 
