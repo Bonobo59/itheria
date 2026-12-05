@@ -227,18 +227,23 @@ async function openGame2(gid) {
   if (m.status === 'open') { toast('La partie n’a pas encore été lancée.'); return; }
   netQuit();
   const mv = (await NET.db.get(GP(gid) + '/mv')) || {};
-  const moves = []; Object.keys(mv).sort().forEach(k => { moves[+k] = JSON.parse(mv[k].v); });
+  const moves = [], by = []; Object.keys(mv).sort().forEach(k => { moves[+k] = JSON.parse(mv[k].v); by[+k] = mv[k].by; });
   const players = m.seats.map((s, i) => ({ name: m.names[i] || 'Joueur', color: PCOLORS[i].c, ai: s === 'ai' }));
-  const N = window.NETG = { gid, meta: m, me: myPid(), mySeat: seatOf(m), moves, mi: 0, catchup: moves.length > 0, unsub: [], waiters: {} };
+  const N = window.NETG = { gid, meta: m, me: myPid(), mySeat: seatOf(m), moves, by, mi: 0, catchup: moves.length > 0, unsub: [], waiters: {}, rev0: m.rev || 0 };
   const E = ITH.startNet(players, m.seed, N.mySeat, m.levels);
   N.E = E;
   N.unsub.push(NET.db.on(GP(gid) + '/mv', v => netMoves(N, v || {})));
-  N.unsub.push(NET.db.on(GP(gid) + '/meta', x => { if (x) N.meta = x; }));
+  N.unsub.push(NET.db.on(GP(gid) + '/meta', x => {
+    if (!x) return; N.meta = x;
+    // un joueur a refait son tour : tout le monde recharge la partie depuis les coups conservés
+    if ((x.rev || 0) !== N.rev0 && window.NETG === N) { N.rev0 = x.rev || 0; setTimeout(() => { if (window.NETG === N) openGame(gid); }, 50); }
+  }));
   N.here = {}; N.unsub.push(NET.db.on(GP(gid) + '/here', x => { N.here = x || {}; N.hereOk = true; }));
   const beat = () => { if (window.NETG === N) NET.db.set(GP(gid) + '/here/' + N.me, Date.now()); };
   if (N.mySeat >= 0) { beat(); const t = setInterval(beat, 8000); N.unsub.push(() => { clearInterval(t); NET.db.remove(GP(gid) + '/here/' + N.me); }); }
   presence('game');
   if (N.catchup) ITH.setPrompt(`<div class="t">Chargement de la partie (${moves.length} coups)…</div>`);
+  openGame.busy = false; // la partie tourne : on peut la rouvrir (ex. après un retour arrière)
   let res;
   try { res = await E.run(); } catch (e) { if (window.NETG !== N) return; console.error(e); ITH.setPrompt(`<div class="t">Erreur : ${esc(e.message)}</div>`); return; }
   if (window.NETG !== N) return;
@@ -247,7 +252,7 @@ async function openGame2(gid) {
 }
 function netMoves(N, obj) {
   if (window.NETG !== N) return;
-  for (const k of Object.keys(obj).sort()) { const i = +k; if (N.moves[i] === undefined) N.moves[i] = JSON.parse(obj[k].v); }
+  for (const k of Object.keys(obj).sort()) { const i = +k; if (N.moves[i] === undefined) { N.moves[i] = JSON.parse(obj[k].v); N.by[i] = obj[k].by; } }
   for (const k in N.waiters) { if (N.moves[k] !== undefined) { const w = N.waiters[k]; delete N.waiters[k]; w(N.moves[k]); } }
 }
 function isDriver(N) {
@@ -255,11 +260,26 @@ function isDriver(N) {
   const now = Date.now(), live = N.meta.seats.filter(s => s && s !== 'ai' && (s === N.me || now - ((N.here || {})[s] || 0) < 20000));
   return live[0] === N.me;
 }
-function netWrite(N, idx, v) { return NET.db.claim(GP(N.gid) + '/mv/' + pad6(idx), { v: JSON.stringify(v === undefined ? null : v), by: N.me, t: Date.now() }); }
+function netWrite(N, idx, v) { N.by[idx] = N.me; return NET.db.claim(GP(N.gid) + '/mv/' + pad6(idx), { v: JSON.stringify(v === undefined ? null : v), by: N.me, t: Date.now() }); }
+// refaire son tour en ligne : possible si tous les coups depuis le début du tour sont les miens (et rien de caché pioché)
+function netCanUndo() {
+  const N = window.NETG; if (!N || !N.E || !N.E.undoSnap || N.E.undoSnap.netIdx == null) return false;
+  for (let i = N.E.undoSnap.netIdx; i < N.mi - 1; i++) if (N.by[i] !== N.me) return false;
+  return true;
+}
+async function netUndo() {
+  const N = window.NETG; if (!netCanUndo()) { toast('Impossible de revenir en arrière : un autre joueur a déjà répondu pendant ce tour.'); return; }
+  const T = N.E.undoSnap.netIdx, del = {};
+  for (let i = T; i < N.moves.length; i++) if (N.moves[i] !== undefined) del[pad6(i)] = null;
+  await NET.db.update(GP(N.gid) + '/mv', del);
+  await NET.db.tx(GP(N.gid) + '/meta', m => { if (!m) return; m.rev = (m.rev || 0) + 1; m.upd = Date.now(); return m; });
+  toast('Tour annulé : vous pouvez rejouer.');
+}
 // toutes les questions du moteur passent ici en ligne
 window.netAsk = function (p, q, localAsk) {
   const N = window.NETG; if (!N) return localAsk(p, q);
   const idx = N.mi++;
+  if (N.E && N.E.undoSnap && N.E.undoSnap.netIdx == null) N.E.undoSnap.netIdx = idx; // premier coup du tour en cours
   if (N.moves[idx] !== undefined) { if (N.catchup && N.moves[idx + 1] === undefined) N.catchup = false; return Promise.resolve(N.moves[idx]); }
   if (N.catchup) { N.catchup = false; ITH.render(); }
   const seat = p.i, owner = seat < N.meta.seats.length ? N.meta.seats[seat] : 'ai';
@@ -287,7 +307,7 @@ function netQuit() {
   N.unsub.forEach(f => f()); window.NETG = null; ITH.abortPending();
   presence('lobby');
 }
-window.NETAPI = { netStart, openGame, quit: netQuit };
+window.NETAPI = { netStart, openGame, quit: netQuit, undo: netUndo, canUndo: netCanUndo };
 // lien d'invitation : ouvrir directement le lobby
 if (/t=[a-z0-9]+/.test(location.hash)) addEventListener('load', () => setTimeout(netStart, 50));
 }

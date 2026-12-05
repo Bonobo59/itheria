@@ -54,11 +54,11 @@ function setPrompt(h) {
   const el = $('#prompt');
   // boutons utilitaires : refaire son tour, voir les majorités cachées par la carte jouée
   let ex = '';
-  if (pending && pending.p.i === ME && E && E.canUndo && E.canUndo(pending.p) && (E.undoDirty() || pending.q.k !== 'turn')) ex += `<button class="tbtn tb-undo" id="oUndo" title="Annuler tout ce que vous avez fait pendant ce tour">↶ Refaire mon tour</button>`;
+  if (pending && pending.p.i === ME && E && E.canUndo && E.canUndo(pending.p) && (E.undoDirty() || pending.q.k !== 'turn') && (!window.NETG || (window.NETAPI && window.NETAPI.canUndo()))) ex += `<button class="tbtn tb-undo" id="oUndo" title="Annuler tout ce que vous avez fait pendant ce tour">↶ Refaire mon tour</button>`;
   if (pending && stage.style.display === 'block') ex += `<button class="tbtn tb-back" id="oStage">${stage.style.visibility === 'hidden' ? 'Revoir la carte' : 'Voir les majorités'}</button>`;
   if (ex) h += `<div class="pxtra">${ex}</div>`;
   el.innerHTML = h;
-  const u = el.querySelector('#oUndo'); if (u) u.onclick = () => resolve({ __undo: 1 });
+  const u = el.querySelector('#oUndo'); if (u) u.onclick = () => { if (window.NETG) window.NETAPI.undo(); else resolve({ __undo: 1 }); };
   const sb = el.querySelector('#oStage'); if (sb) sb.onclick = () => { const hid = stage.style.visibility !== 'hidden'; stage.style.visibility = hid ? 'hidden' : 'visible'; sb.textContent = hid ? 'Revoir la carte' : 'Voir les majorités'; };
   const w = el.querySelector(':scope>.who'), t = el.querySelector(':scope>.t');
   if (w || t) { const d = document.createElement('div'); d.className = 'inner'; el.insertBefore(d, el.firstChild); if (w) d.appendChild(w); if (t) d.appendChild(t); }

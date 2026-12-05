@@ -87,8 +87,8 @@ class Engine {
     return v;
   }
   // retour arrière : un joueur humain peut refaire son tour tant qu'il n'a rien pioché (information cachée)
-  canUndo(p) { return !!(this.undoSnap && this.undoSnap.p === p.i && !this.G._drew && !this.net && !this.sim); }
-  undoDirty() { return !!(this.undoSnap && this.G.log.length !== this.undoSnap.G.log.length); }
+  canUndo(p) { return !!(this.undoSnap && this.undoSnap.p === p.i && !this.G._drew && !this.sim); }
+  undoDirty() { return !!(this.undoSnap && this.G.log.length !== this.undoSnap.logLen); }
   restoreSnap(snap) {
     const G = this.G, pls = G.players, s = structuredClone(snap), np = s.players;
     for (const k of Object.keys(G)) delete G[k];
@@ -766,9 +766,13 @@ class Engine {
     }
   }
   async playerTurn(p) {
-    if (p.ai || this.sim || !this.io || this.net) return this.playerTurn2(p);
+    if (p.ai || this.sim || !this.io) return this.playerTurn2(p);
+    if (this.net) { // en ligne : le retour arrière efface les coups du tour dans la base, puis chacun rejoue la partie
+      this.G._drew = 0; this.undoSnap = { p: p.i, logLen: this.G.log.length, netIdx: null };
+      await this.playerTurn2(p); this.undoSnap = null; return;
+    }
     for (;;) {
-      this.G._drew = 0; this.undoSnap = { p: p.i, G: structuredClone(this.G) };
+      this.G._drew = 0; this.undoSnap = { p: p.i, G: structuredClone(this.G), logLen: this.G.log.length };
       try { await this.playerTurn2(p); this.undoSnap = null; return; }
       catch (err) {
         if (!(err instanceof UndoTurn)) throw err;
