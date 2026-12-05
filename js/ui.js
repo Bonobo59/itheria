@@ -63,7 +63,7 @@ const labHtml = (l, skipLogo) => { let h = esc(l); if (!skipLogo) for (const f o
 function optHtml(o, i) {
   const named = FACS.some(f => String(o.l).includes(FAC_NAME[f]));
   const lab = (named ? '' : (o.f ? facLogo(o.f) : '')) + labHtml(o.l);
-  if (o.img) return `<button class="opt img" data-i="${i}"><img src="${o.img}" alt="" data-zoom="${o.img}">${lab}</button>`;
+  if (o.img) return `<button class="opt img" data-i="${i}" title="${esc(o.l)}"><img class="oi" src="${o.img}" alt="" data-zoom="${o.img}"><span class="ol">${lab}</span></button>`;
   return `<button class="opt" data-i="${i}">${lab}</button>`;
 }
 function showPrompt() {
