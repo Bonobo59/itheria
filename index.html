@@ -255,7 +255,9 @@ main{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-item
 #hand img{width:100%}
 #hand.keep img{cursor:pointer}
 #hand.keep img:hover{transform:translateY(-3px)}
-.kok{background:linear-gradient(180deg,#f7e9c6,#dcbf86)!important;color:#2a1606!important;font-weight:700;font-size:16px;padding:10px 26px!important;border:1px solid #fff!important;box-shadow:0 0 0 2px var(--gold2),0 0 18px rgba(241,212,140,.7);animation:glow2 1.4s infinite}
+.kc{position:relative}
+#hand.keep .kok{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;white-space:nowrap}
+.kok{background:linear-gradient(180deg,#f7e9c6,#dcbf86)!important;color:#2a1606!important;font-weight:700;font-size:16px;padding:10px 26px!important;border:1px solid #fff!important;box-shadow:0 0 0 2px var(--gold2),0 0 18px rgba(241,212,140,.7);animation:glow2 1.4s infinite;border-radius:10px;cursor:pointer}
 .kcnt{color:var(--mute);font-size:14px}
 #hand.keep img.sel{outline:3px solid var(--gold2);outline-offset:2px}
 .keepbar{display:flex;gap:10px;align-items:center;margin-top:8px}

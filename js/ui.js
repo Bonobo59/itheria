@@ -560,7 +560,7 @@ function render() {
   const playable = choosing ? new Set(pending.q.o.map(o => o.v)) : new Set();
   if (pending && pending.q.k === 'keep4' && keepSel) {
     const q = pending.q;
-    $('#me').innerHTML = `<h3>Votre main <small>main de départ : gardez 4 cartes</small></h3><div class="cards keep" id="hand">${q.o.map(o => `<img src="${o.img}" data-zoom="${o.img}" data-k="${o.v}" class="${keepSel.has(o.v) ? 'sel' : ''}" alt="${esc(o.l)}">`).join('')}</div><div class="keepbar">${keepSel.size === 4 ? '<button class="opt kok" id="kOk">Valider ?</button>' : `<span class="kcnt">${keepSel.size}/4 cartes choisies</span>`}</div>`;
+    $('#me').innerHTML = `<h3>Votre main <small>main de départ : gardez 4 cartes</small></h3><div class="cards keep" id="hand">${q.o.map(o => `<div class="kc"><img src="${o.img}" data-zoom="${o.img}" data-k="${o.v}" class="${keepSel.has(o.v) ? 'sel' : ''}" alt="${esc(o.l)}">${keepSel.size === 4 && [...keepSel][3] === o.v ? '<button class="kok" id="kOk">Valider ?</button>' : ''}</div>`).join('')}</div><div class="keepbar"><span class="kcnt">${keepSel.size}/4 cartes choisies</span></div>`;
     $('#hand').onclick = ev => { const im = ev.target.closest('img[data-k]'); if (!im) return; const v = im.dataset.k; if (keepSel.has(v)) keepSel.delete(v); else if (keepSel.size < 4) keepSel.add(v); render(); };
     if ($('#kOk')) $('#kOk').onclick = () => { if (keepSel.size !== 4) return; const v = [...keepSel]; keepSel = null; resolve(v); };
   } else {
