@@ -51,7 +51,15 @@ const io = {
 const ticker = [];
 function renderTicker() { const t = $('#tick'); if (t) t.innerHTML = ticker.map(m => `<div>${esc(m)}</div>`).join(''); }
 function setPrompt(h) {
-  const el = $('#prompt'); el.innerHTML = h;
+  const el = $('#prompt');
+  // boutons utilitaires : refaire son tour, voir les majorités cachées par la carte jouée
+  let ex = '';
+  if (pending && pending.p.i === ME && E && E.canUndo && E.canUndo(pending.p) && (E.undoDirty() || pending.q.k !== 'turn')) ex += `<button class="tbtn tb-undo" id="oUndo" title="Annuler tout ce que vous avez fait pendant ce tour">↶ Refaire mon tour</button>`;
+  if (pending && stage.style.display === 'block') ex += `<button class="tbtn tb-back" id="oStage">${stage.style.visibility === 'hidden' ? 'Revoir la carte' : 'Voir les majorités'}</button>`;
+  if (ex) h += `<div class="pxtra">${ex}</div>`;
+  el.innerHTML = h;
+  const u = el.querySelector('#oUndo'); if (u) u.onclick = () => resolve({ __undo: 1 });
+  const sb = el.querySelector('#oStage'); if (sb) sb.onclick = () => { const hid = stage.style.visibility !== 'hidden'; stage.style.visibility = hid ? 'hidden' : 'visible'; sb.textContent = hid ? 'Revoir la carte' : 'Voir les majorités'; };
   const w = el.querySelector(':scope>.who'), t = el.querySelector(':scope>.t');
   if (w || t) { const d = document.createElement('div'); d.className = 'inner'; el.insertBefore(d, el.firstChild); if (w) d.appendChild(w); if (t) d.appendChild(t); }
 }
@@ -108,7 +116,6 @@ function showCardChoice(p, q) {
   setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)} — cliquez une carte en surbrillance dans votre main.</div><div class="opts"><button class="opt none" id="oNone">${esc(q.none || 'Ne pas jouer')}</button></div>`);
   $('#oNone').onclick = () => resolve(null);
   render();
-  const hand = $('#hand'); if (hand) hand.scrollIntoView({ block: 'nearest' });
 }
 function showPay(p, q) {
   const per = q.inv ? 2 : 1;
@@ -143,7 +150,6 @@ function cardImgId(id) { return id[0] === 'S' ? id + 'a.webp' : id + '.webp'; }
 function showKeep(p, q) {
   setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Main de départ : cliquez 4 cartes à garder dans « Votre main », puis validez.</div>`);
   keepSel = new Set(); render();
-  $('#me').scrollIntoView({ block: 'nearest' });
 }
 let keepSel = null;
 const SLOT_Y = [65, 290, 515];
@@ -255,7 +261,7 @@ io.onSell = async (p, ids) => {
     const src = el || document.querySelector(`#side .pl[data-p="${p.i}"] .av`); if (!src) return null;
     const r = src.getBoundingClientRect(); from.push([r.left + r.width / 2, r.top + r.height / 2]);
     const c = document.createElement('img'); c.className = 'flycard'; c.src = 'img/c/' + cardImgId(id);
-    Object.assign(c.style, { left: r.left + 'px', top: r.top + 'px', width: (el ? r.width : 60) + 'px' }); document.body.appendChild(c);
+    Object.assign(c.style, { left: r.left + scrollX + 'px', top: r.top + scrollY + 'px', width: (el ? r.width : 60) + 'px' }); document.body.appendChild(c);
     if (el) el.style.visibility = 'hidden';
     return c.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left - r.left}px,${d.top - r.top - 40}px) rotate(${12 - k * 6}deg) scale(.3)`, opacity: .2 }], { duration: 700, delay: k * 120, easing: 'ease-in', fill: 'forwards' }).finished.then(() => c.remove());
   });
@@ -306,7 +312,7 @@ function renderBoard() {
       const pl = G.players[o.p];
       for (let j = 0; j < o.n; j++) {
         const tot = occ.reduce((a, b) => a + b.n, 0); let cx = x + w * (tot > 1 ? 0.03 + i * 0.13 : 0.13), cy = y + hh * 0.62;
-        if (sp.dual) cx = o.side === sp.dual[0] ? x + w * 0.12 + j * w * 0.08 : x + w * 0.78 + j * w * 0.08;
+        if (sp.dual) { cx = o.side === sp.dual[0] ? x + w * 0.175 + j * w * 0.05 : x + w * 0.835 + j * w * 0.05; cy = y + hh * 0.5; }
         if (sp.inf) cx = x + w * 0.12 + (i % 8) * w * 0.1;
         h += `<img class="mee" data-key="e:${k}:${o.p}:${occ.indexOf(o)}:${j}" data-p="${o.p}" data-b="-62%" src="${mimg((i % 2) ? 'em2' : 'em1', pl.color)}" style="left:${px(cx)};top:${py(cy)}" alt="">`;
         i++;
@@ -337,8 +343,8 @@ function renderBoard() {
   const pInc = pile(q => q.inc), pVp = pile(q => q.vp);
   hs.forEach(q => {
     for (const f of FACS) { const [x, y] = polar(BOARD.infX[f][q.inf[f]], 1062); h += `<div class="tok inf" data-mk="inf:${q.i}:${f}" style="left:${px(x)};top:${py(y + pInf[f](q))};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : influence ${FAC_NAME[f]} ${q.inf[f]}"></div>`; }
-    { const [x, y] = polar(7200 - (2320 + q.inc * 117), 1168); h += `<div class="tok incm" data-mk="inc:${q.i}" data-v="${incomeValue(q.inc)}" style="left:${px(x)};top:${py(y + pInc(q))};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : revenu ${incomeValue(q.inc)}"></div>`; }
-    { let xp = (420 + (q.vp - 5) * 118.9) % 7200; if (xp < 0) xp += 7200; const [x, y] = polar(7200 - xp, 1238); h += `<div class="tok vpm" data-mk="vp:${q.i}" data-v="${q.vp}" style="left:${px(x)};top:${py(y + pVp(q))};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : ${q.vp} PV"><span>${q.vp}</span></div>`; }
+    { const [x, y] = polar(7200 - (2320 + q.inc * 117), 1168); h += `<div class="tok incm" data-mk="inc:${q.i}" data-v="${incomeValue(q.inc)}" data-s="${q.inc}" style="left:${px(x)};top:${py(y + pInc(q))};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : revenu ${incomeValue(q.inc)}"></div>`; }
+    { let xp = (420 + (q.vp - 5) * 118.9) % 7200; if (xp < 0) xp += 7200; const [x, y] = polar(7200 - xp, 1238); h += `<div class="tok vpm" data-mk="vp:${q.i}" data-v="${q.vp}" data-s="${q.vp}" style="left:${px(x)};top:${py(y + pVp(q))};--c:${q.color};--t:var(--t${q.color.slice(1)})" title="${esc(q.name)} : ${q.vp} PV"><span>${q.vp}</span></div>`; }
   });
   // zones de l'Assemblée cliquables pour poser un siège
   if (pending && pending.q.k === 'seat') {
@@ -354,7 +360,7 @@ function renderBoard() {
   // loi
   const lawId = G.law || G.nextLaw;
   if (lawId) h += `<img class="lawc" src="img/c/law_${lawId}.webp" data-zoom="img/c/law_${lawId}.webp" style="left:${px(1397)};top:${py(1532)};${G.law ? '' : 'opacity:.8'}" alt="Loi">`;
-  const prevMk = {}; b.querySelectorAll('[data-mk]').forEach(el => prevMk[el.dataset.mk] = { l: el.style.left, t: el.style.top, v: el.dataset.v });
+  const prevMk = {}; b.querySelectorAll('[data-mk]').forEach(el => prevMk[el.dataset.mk] = { l: el.style.left, t: el.style.top, v: el.dataset.v, s: el.dataset.s });
   const tpl = document.createElement('div'); tpl.innerHTML = h;
   const idOf = (n, i) => n.dataset.key || n.dataset.mk || (n.dataset.k && 'p:' + n.dataset.k) || (n.dataset.r && 'r:' + n.dataset.r) || (n.getAttribute('class') || '').split(' ')[0] + ':' + i;
   const old = new Map(); [...b.children].forEach((e, i) => old.set(e.dataset.id || idOf(e, i), e));
@@ -376,7 +382,7 @@ function renderBoard() {
 
 const RM = () => FAST() || matchMedia('(prefers-reduced-motion: reduce)').matches;
 function floatText(x, y, txt, col) {
-  const d = document.createElement('div'); d.className = 'flt'; d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px'; if (col) d.style.color = col;
+  const d = document.createElement('div'); d.className = 'flt'; d.textContent = txt; d.style.left = x + scrollX + 'px'; d.style.top = y + scrollY + 'px'; if (col) d.style.color = col;
   document.body.appendChild(d); setTimeout(() => d.remove(), 1400);
 }
 function animateMarkers(b, prev) {
@@ -389,9 +395,9 @@ function animateMarkers(b, prev) {
       if (kind === 'inf') { const r = el.getBoundingClientRect(); floatText(r.left + r.width / 2, r.top - 4, '+1 influence ' + FAC_NAME[f], FAC_COL[f]); }
       el.animate([{ filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.7))' }, { filter: 'drop-shadow(0 0 8px rgba(255,230,150,1)) drop-shadow(0 0 14px rgba(255,230,150,.8))' }, { filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.7))' }], { duration: 1100 });
     }
-    if (o.v != null && el.dataset.v != null && +el.dataset.v > +o.v) {
+    if (o.s != null && el.dataset.s != null && +el.dataset.s > +o.s) {
       const r = el.getBoundingClientRect(); const isVp = el.dataset.mk.startsWith('vp');
-      setTimeout(() => floatText(r.left + r.width / 2, r.top - 6, '+' + (el.dataset.v - o.v) + (isVp ? ' PV' : ' revenu'), isVp ? '#ffe08a' : '#ffd27a'), 500);
+      setTimeout(() => floatText(r.left + r.width / 2, r.top - 6, '+' + (el.dataset.s - o.s) + (isVp ? ' PV' : ' revenu'), isVp ? '#ffe08a' : '#ffd27a'), 500);
       if (isVp) { const s = document.querySelector(`#side .pl[data-p="${el.dataset.mk.split(':')[1]}"] .vpb`); if (s) s.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 700 }); }
     }
   });
@@ -412,7 +418,7 @@ io.onCardStart = async (p, id) => {
   render();
   const r = stageRect(), img = stage.querySelector('img');
   img.src = 'img/c/' + cardImgId(id);
-  Object.assign(stage.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', display: 'block' });
+  Object.assign(stage.style, { left: r.x + scrollX + 'px', top: r.y + scrollY + 'px', width: r.w + 'px', display: 'block', visibility: 'visible' });
   stage.querySelector('.bz').className = 'bz';
   const src = (p.i === ME ? $('#hand') : null) || document.querySelector(`#side .pl[data-p="${p.i}"] .av`);
   if (src && !RM()) {
@@ -428,7 +434,26 @@ io.onCardEnd = async (p) => {
   const r = stage.getBoundingClientRect();
   const dst = document.querySelector(`#tabs .tb`) && p.i === ME ? $('#tabs .tb') : document.querySelector(`#side .pl[data-p="${p.i}"]`);
   if (dst && !RM()) { const d = dst.getBoundingClientRect(); await stage.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left + d.width / 2 - r.left - r.width / 2}px,${d.top + 20 - r.top - r.height / 2}px) scale(.12)`, opacity: 0 }], { duration: 600 * spd(), easing: 'ease-in' }).finished; }
-  stage.style.display = 'none';
+  stage.style.display = 'none'; stage.style.visibility = 'visible';
+};
+io.onUndo = async (p) => {
+  stage.style.display = 'none'; stage.style.visibility = 'visible'; ovz.style.display = 'none';
+  document.querySelectorAll('.flyi,.flycard,.flyc,.halo,.flt').forEach(x => x.remove());
+  prevKeys = null; prevHand = null;
+  toast('Tour annulé : vous pouvez rejouer.');
+  render();
+};
+io.onContract = async (p, id) => {
+  if (FAST() || RM()) return;
+  const src = document.querySelector(`#kA img[data-k="${id}"]`) || $('#kA');
+  const dst = document.querySelector(`#side .pl[data-p="${p.i}"] .kts`) || document.querySelector(`#side .pl[data-p="${p.i}"]`);
+  if (!src || !dst) return;
+  const a = src.getBoundingClientRect(), b = dst.getBoundingClientRect();
+  const c = document.createElement('img'); c.className = 'flycard'; c.src = `img/t/${id}.webp`;
+  Object.assign(c.style, { left: a.left + scrollX + 'px', top: a.top + scrollY + 'px', width: a.width + 'px' }); document.body.appendChild(c);
+  src.style.visibility = 'hidden';
+  await c.animate([{ transform: 'none' }, { transform: `translate(${(a.width) * -.1}px,-30px) scale(1.25)`, offset: .25 }, { transform: `translate(${b.left + 20 - a.left}px,${b.top + 10 - a.top}px) scale(${96 / a.width})` }], { duration: 900 * spd(), easing: 'ease-in-out' }).finished;
+  c.remove();
 };
 io.onPlace = async (p, k) => {
   if (FAST()) return;
@@ -462,7 +487,7 @@ function fxTarget(type, p, d) {
 function flyIcon(html, from, toEl, size) {
   if (!toEl) return;
   const t = toEl.getBoundingClientRect();
-  const d = document.createElement('div'); d.className = 'flyi'; d.innerHTML = html; d.style.left = from[0] + 'px'; d.style.top = from[1] + 'px'; d.style.width = (size || 40) + 'px';
+  const d = document.createElement('div'); d.className = 'flyi'; d.innerHTML = html; d.style.left = from[0] + scrollX + 'px'; d.style.top = from[1] + scrollY + 'px'; d.style.width = (size || 40) + 'px';
   document.body.appendChild(d);
   const dx = t.left + t.width / 2 - from[0], dy = t.top + t.height / 2 - from[1];
   d.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.5)', opacity: 1, offset: .2 }, { transform: `translate(calc(-50% + ${dx * .5}px), calc(-50% + ${dy * .5 - 60}px)) scale(1.2)`, offset: .6 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.7)`, opacity: 1 }], { duration: 850 * spd(), easing: 'ease-in-out' }).finished.then(() => {
@@ -475,12 +500,12 @@ io.onFx = async (type, p, d, anim) => {
   render();
   if (RM()) return;
   const o = fxOrigin(anim); anim.i++;
-  const halo = document.createElement('div'); halo.className = 'halo'; halo.style.left = o[0] + 'px'; halo.style.top = o[1] + 'px'; document.body.appendChild(halo); setTimeout(() => halo.remove(), 1200);
+  const halo = document.createElement('div'); halo.className = 'halo'; halo.style.left = o[0] + scrollX + 'px'; halo.style.top = o[1] + scrollY + 'px'; document.body.appendChild(halo); setTimeout(() => halo.remove(), 1200);
   if (type === 'res' && RES_ICON(d.r)) {
-    const tgt = d.r === 'vp' ? document.querySelector(`#side .pl[data-p="${p.i}"] .vpb`) : document.querySelector(`#side .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
+    const tgt = d.r === 'vp' ? document.querySelector(`[data-mk="vp:${p.i}"]`) || document.querySelector(`#side .pl[data-p="${p.i}"] .vpb`) : document.querySelector(`#side .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
     const n = Math.min(d.k || 1, 4);
     for (let i = 0; i < n; i++) { setTimeout(() => flyIcon(RES_ICON(d.r), o, tgt, 38), i * 140); }
-    if (d.r === 'vp') { const t = tgt && tgt.getBoundingClientRect(); if (t) setTimeout(() => floatText(t.left + t.width / 2, t.top, '+' + d.k + ' PV'), 700 * spd()); }
+    if (d.r === 'rev') { const t = tgt && tgt.getBoundingClientRect(); if (t) setTimeout(() => floatText(t.left + t.width / 2, t.top, '+' + d.k + ' révolte', '#ff8a7a'), 700 * spd()); }
     await sleep((1150 + n * 140) * spd());
     return;
   }
@@ -510,7 +535,7 @@ function animateNew(b) {
         { transform: `translate(${dx}px,${dy}px) ${base} scale(1.8)`, opacity: 0.2 },
         { transform: `translate(${dx * 0.35}px,${dy * 0.35 - 60}px) ${base} scale(1.5)`, opacity: 1, offset: 0.6 },
         { transform: `${base} scale(1)`, opacity: 1 }
-      ], { duration: 850, easing: 'cubic-bezier(.25,.8,.3,1)' }).finished.then(() => { const r = el.getBoundingClientRect(); const ha = document.createElement('div'); ha.className = 'halo end'; ha.style.left = (r.left + r.width / 2) + 'px'; ha.style.top = (r.top + r.height / 2) + 'px'; document.body.appendChild(ha); setTimeout(() => ha.remove(), 1000); el.animate([{ transform: `${base} scale(1.35)` }, { transform: `${base} scale(.9)` }, { transform: `${base} scale(1)` }], { duration: 380 }); }).catch(() => { });
+      ], { duration: 850, easing: 'cubic-bezier(.25,.8,.3,1)' }).finished.then(() => { const r = el.getBoundingClientRect(); const ha = document.createElement('div'); ha.className = 'halo end'; ha.style.left = (r.left + r.width / 2 + scrollX) + 'px'; ha.style.top = (r.top + r.height / 2 + scrollY) + 'px'; document.body.appendChild(ha); setTimeout(() => ha.remove(), 1000); el.animate([{ transform: `${base} scale(1.35)` }, { transform: `${base} scale(.9)` }, { transform: `${base} scale(1)` }], { duration: 380 }); }).catch(() => { });
     }
   }
   prevKeys = keys;
@@ -581,7 +606,7 @@ function render() {
   if (!RM()) for (const id of newIds) {
     const to = document.querySelector(`#hand img[data-id="${id}"]`); const fr = srcRect[id] || deckRect; if (!to || !fr) continue;
     const t = to.getBoundingClientRect(); const cl = document.createElement('img'); cl.src = srcRect[id] ? 'img/c/' + cardImgId(id) : 'img/c/back.webp'; cl.className = 'flyc';
-    Object.assign(cl.style, { left: fr.left + 'px', top: fr.top + 'px', width: fr.width + 'px' }); document.body.appendChild(cl);
+    Object.assign(cl.style, { left: fr.left + scrollX + 'px', top: fr.top + scrollY + 'px', width: fr.width + 'px' }); document.body.appendChild(cl);
     cl.animate([{ transform: 'none' }, { transform: `translate(${(t.left - fr.left) * .5}px,${(t.top - fr.top) * .5 - 50}px) scale(${(t.width / fr.width + 1) / 2 * 1.15})`, offset: .5 }, { transform: `translate(${t.left - fr.left}px,${t.top - fr.top}px) scale(${t.width / fr.width})` }], { duration: 750, easing: 'ease-in-out' }).finished.then(() => { cl.remove(); const x = document.querySelector(`#hand img[data-id="${id}"]`); if (x) x.style.opacity = ''; });
   }
   }
@@ -601,6 +626,12 @@ const IC = {
   card: '<svg viewBox="0 0 30 40"><rect x="3" y="2" width="24" height="34" rx="4" fill="#1b1220" stroke="#d8b25e" stroke-width="2"/><path d="M15 10l4 9-4 9-4-9z" fill="#d8b25e"/></svg>',
   ktr: '<svg viewBox="0 0 34 40"><path d="M4 6l22-3v34H4z" fill="#111" stroke="#e8dcc8" stroke-width="1.6"/><path d="M15 13l3 7-3 9-3-9z" fill="#e8dcc8"/><circle cx="27" cy="31" r="6" fill="#e9c15b" stroke="#3a2a10"/><path d="M24 31l2 2 4-4" stroke="#3a2a10" stroke-width="1.8" fill="none"/></svg>',
 };
+// inventions jouées : seulement le bandeau du pouvoir (haut de la carte ; milieu pour les secrètes)
+function invRow(q) {
+  const inv = q.played.filter(id => C[id] && (C[id].kind === 'I' || C[id].kind === 'S'));
+  if (!inv.length) return '';
+  return `<div class="ktt">Inventions jouées</div><div class="kts">${inv.map(id => `<span class="ivc${C[id].kind === 'S' ? ' sec' : ''}" data-zoom="img/c/${cardImgId(id)}" title="${esc(C[id].name)}" style="background-image:url(img/c/${cardImgId(id)})"></span>`).join('')}</div>`;
+}
 function playerCard(q) {
   const cur = G.cur === q.i ? ' cur' : '';
   if (q.automa) return `<div class="pl${cur}" data-p="${q.i}" style="--pc:${q.color}"><div class="plh"><img class="av" src="${mimg('em1', q.color)}" alt=""><div class="nm">Automa<small>Joueur fantôme (règle à 2)</small></div></div><div class="chips"><span class="chip"><img src="${mimg('em1', q.color)}" alt="">${q.em}</span><span class="chip"><img src="${mimg('seat', q.color)}" alt="">${E.seatsTotal(q)}</span><span class="chip"><img src="${mimg('spy', q.color)}" alt="">${E.spiesOn(q)}</span></div></div>`;
@@ -609,7 +640,7 @@ function playerCard(q) {
   <div class="plh"><img class="av" src="${mimg('em1', q.color)}" alt=""><div class="nm">${esc(q.name)}${q.i === ME ? ' <span style="font-size:14px;color:var(--mute)">(vous)</span>' : ''}<small>${st || '&nbsp;'}</small></div><span class="chip inch" data-r="inc" title="Revenu">${IC.inc}${incomeValue(q.inc)}</span><div class="vpb" data-r="vp" title="Points de victoire">${IC.vp}${q.vp}</div></div>
   <div class="chips"><span class="chip" data-r="gold" title="Or">${IC.gold}${q.gold}</span><span class="chip" data-r="ether" title="Éther">${IC.ether}${q.ether}</span><span class="chip" data-r="robot" title="Robots">${IC.robot}${q.robot}</span><span class="chip" data-r="rev" title="Révolte">${IC.rev}${q.rev}</span></div>
   <div class="chips"><span class="chip" title="Émissaires restants"><img src="${mimg('em1', q.color)}" alt="">${q.em}</span><span class="chip" title="Espions posés / disponibles"><img src="${mimg('spy', q.color)}" alt="">${E.spiesOn(q)}/${E.spMax(q)}</span><span class="chip" data-r="draw" title="Cartes en main">${IC.card}${q.hand.length}</span></div>
-  <div class="badges">${['arme', 'pers', 'cons', 'gear', 'INV', 'SCI', 'ORF', 'INS'].map(b => { const n = E.badgeCount(q, b); return n ? `<span title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n > 1 ? '×' + n : ''}</span>` : ''; }).join('') || '<span class="note" style="font-weight:400">Aucun badge</span>'}</div>${q.ktr.some(Boolean) ? `<div class="ktt">Contrats en cours</div><div class="kts">${q.ktr.map((id, ki) => !id ? '' : `<span class="ktc${valPick(q, ki) ? ' pick' : ''}" data-kv="${ki}" data-zoom="img/t/${id}.webp" title="${esc(CONTRACT_TXT[id])}" style="background-image:url(img/t/${id}.webp)"></span>`).join('')}</div>` : ''}</div>`;
+  <div class="badges">${['arme', 'pers', 'cons', 'gear', 'INV', 'SCI', 'ORF', 'INS'].map(b => { const n = E.badgeCount(q, b); return n ? `<span title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n > 1 ? '×' + n : ''}</span>` : ''; }).join('') || '<span class="note" style="font-weight:400">Aucun badge</span>'}</div>${q.ktr.some(Boolean) ? `<div class="ktt">Contrats en cours</div><div class="kts">${q.ktr.map((id, ki) => !id ? '' : `<span class="ktc${valPick(q, ki) ? ' pick' : ''}" data-kv="${ki}" data-zoom="img/t/${id}.webp" title="${esc(CONTRACT_TXT[id])}" style="background-image:url(img/t/${id}.webp)"></span>`).join('')}</div>` : ''}${invRow(q)}</div>`;
 }
 const REV_POS = [[945, 645], [915, 590], [945, 540], [915, 490], [945, 440], [915, 385], [945, 335]];
 function tableau(q) {
@@ -667,12 +698,12 @@ function domCorners() {
       let ic = '';
       for (let j = 0; j < x.em; j++) ic += `<img src="${mimg('em1', x.q.color)}" style="left:${j * step}cqw" alt="">`;
       for (let j = 0; j < x.spies; j++) ic += `<img class="sp" src="${mimg('spy', x.q.color)}" style="left:${(x.em + j) * step}cqw" alt="">`;
-      h += `<div class="domr ${c}" data-dk="${f}:${x.q.i}" style="${hx};top:${y * 100}%;height:${RH * 100}%;width:${wmax * 100}%" title="${esc(x.q.automa ? 'Automa' : x.q.name)} : force ${x.pts} (${x.em} émissaire${x.em > 1 ? 's' : ''}, ${x.spies} espion${x.spies > 1 ? 's' : ''})"><b style="color:${x.q.color}">${x.pts}</b><span class="stk" style="width:${(n - 1) * step + 2.9}cqw">${ic}</span></div>`;
+      h += `<div class="domr ${c}" data-dk="${f}:${x.q.i}" style="${hx};top:${y * 100}%;height:${RH * 100}%;width:${wmax * 100}%" title="${esc(x.q.automa ? 'Automa' : x.q.name)} : force ${x.pts} (${x.em} émissaire${x.em > 1 ? 's' : ''}, ${x.spies} espion${x.spies > 1 ? 's' : ''})"><b style="color:${x.q.color}">${x.pts}</b>${domGain && domGain.f === f && domGain.g[x.q.i] ? `<i class="dgain">${domGain.g[x.q.i]}</i>` : ''}<span class="stk" style="width:${(n - 1) * step + 2.9}cqw">${ic}</span></div>`;
     });
   }
   return h;
 }
-let prevDom = {};
+let prevDom = {}, domGain = null;
 function animateDom(b) {
   const cur = {};
   b.querySelectorAll('.domr').forEach(el => { cur[el.dataset.dk] = el.style.top; const o = prevDom[el.dataset.dk];
@@ -694,20 +725,21 @@ const DOM_POLY = (() => {
   };
 })();
 const ovz = document.createElement('div'); ovz.id = 'ovz'; document.body.appendChild(ovz);
-function zoneShow(shapeSvg, cx, cy, title, rows) {
+function zoneShow(shapeSvg, cx, cy, title, rows, above) {
   const b = $('#board').getBoundingClientRect();
-  Object.assign(ovz.style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px', display: 'block' });
-  ovz.innerHTML = `<svg viewBox="0 0 1200 1200">${shapeSvg}</svg><div class="ovp" style="left:${cx / 12}%;top:${cy / 12}%"><h4>${title}</h4><table>${rows}</table></div>`;
+  Object.assign(ovz.style, { left: b.left + scrollX + 'px', top: b.top + scrollY + 'px', width: b.width + 'px', height: b.height + 'px', display: 'block' });
+  ovz.innerHTML = `<svg viewBox="0 0 1200 1200">${shapeSvg}</svg>${title ? `<div class="ovp${above ? ' above' : ''}" style="left:${cx / 12}%;top:${cy / 12}%"><h4>${title}</h4><table>${rows}</table></div>` : ''}`;
   ovz.querySelector('svg').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
-  ovz.querySelector('.ovp').animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)' }], { duration: 450, delay: 350, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' });
+  if (title) ovz.querySelector('.ovp').animate([{ opacity: 0, transform: `translate(-50%,${above ? '-100%' : '-50%'}) scale(.6)` }, { opacity: 1, transform: `translate(-50%,${above ? '-100%' : '-50%'}) scale(1)` }], { duration: 450, delay: 350, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
 const rowHtml = (p, v, extra) => `<tr><td><span class="fdot" style="background:${p.color}"></span>${esc(p.automa ? 'Automa' : p.name)}</td><td class="v">${v}</td><td class="pt">${extra || ''}</td></tr>`;
 io.onDom = async (f, list) => {
   if (FAST()) return;
   render();
   const pts = DOM_POLY[f], cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
-  const rows = list.slice().sort((a, b) => b.v - a.v).map(x => rowHtml(x.p, x.v, x.rank === 1 ? (G.round === 3 ? 'siège + 1 PV' : 'siège') : x.rank === 2 ? '+1 influence' : '')).join('');
-  zoneShow(`<polygon class="ovs" points="${pts.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}"/>`, cx, cy, `${facLogo(f)}Domination ${FAC_NAME[f]}<small>force</small>`, rows);
+  domGain = { f, g: {} }; list.forEach(x => { if (x.rank === 1) domGain.g[x.p.i] = G.round === 3 ? '+siège +1 PV' : '+siège'; else if (x.rank === 2) domGain.g[x.p.i] = '+1 influence'; });
+  render();
+  zoneShow(`<polygon class="ovs" points="${pts.map(q => q.map(v => v.toFixed(1)).join(',')).join(' ')}"/>`, cx, cy, null, '');
   await sleep(2600 * spd());
 };
 function regBox(r) { const sl = G.asm[r], o = OFF(), k = 1200 / S; const xs = sl.map(s => (s.x - o[0]) * k), ys = sl.map(s => (s.y - o[1]) * k); return [Math.min(...xs) - 22, Math.min(...ys) - 22, Math.max(...xs) + 22, Math.max(...ys) + 22]; }
@@ -716,10 +748,11 @@ io.onSupport = async (r, list) => {
   render();
   const [x0, y0, x1, y1] = regBox(r);
   const rows = list.filter(x => x.v > 0).sort((a, b) => b.v - a.v).map(x => rowHtml(x.p, x.v + ' siège' + (x.v > 1 ? 's' : ''), x.pts ? '+' + x.pts + ' PV' : '')).join('') || '<tr><td>Aucun siège</td></tr>';
-  zoneShow(`<rect class="ovs" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="16"/>`, (x0 + x1) / 2, y0 - 70, `Soutien ${esc(E.regionName(r))}`, rows);
+  zoneShow(`<rect class="ovs" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" rx="16"/>`, (x0 + x1) / 2, y0 - 12, `Soutien ${esc(E.regionName(r))}`, rows, true);
   await sleep(2400 * spd());
 };
 io.onZoneEnd = async () => {
+  domGain = null;
   if (FAST()) { ovz.style.display = 'none'; return; }
   render(); await sleep(500 * spd());
   await ovz.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350 }).finished.catch(() => { });
@@ -755,7 +788,7 @@ document.addEventListener('mouseover', ev => {
     let y = Math.min(window.innerHeight - big * 1.45, Math.max(8, r.top - 40));
     z.style.left = x + 'px'; z.style.top = y + 'px';
     if (im.dataset.maj) majInfo(im.dataset.maj, +im.dataset.mr, x, big, z);
-  }, 750);
+  }, im.closest('#prompt') ? 500 : 750);
 });
 function majInfo(m, rd, x, big, z) {
   const zi = $('#zinfo'), hs = G.players.filter(q => !q.automa);
@@ -782,7 +815,28 @@ $('#side').addEventListener('click', ev => {
 });
 function endModal(res) {
   const me = res.findIndex(r => r.i === ME);
-  modal(`<h2>${me === 0 ? 'Victoire ! Votre famille dirige Itheria.' : 'Fin de partie'}</h2><div class="log">${res.map((r, k) => `<div style="font-size:17px"><b>${k + 1}.</b> <span style="color:${G.players[r.i].color}">${esc(r.name)}</span> — ${r.vp} PV <span class="note">(départage ${r.tb})</span></div>`).join('')}</div><button class="big" onclick="location.reload()">Nouvelle partie</button>`);
+  const src = i => (G.vpSrc && G.vpSrc[i]) || {};
+  const rows = [
+    ['Points de victoire', q => `<b>${q.vp}</b>`],
+    ['PV pendant les actions (cartes, contrats, pistes)', q => src(q.i).actions || 0],
+    ['PV de domination', q => src(q.i).domination || 0],
+    ['PV de soutien (sièges)', q => src(q.i).soutien || 0],
+    ['PV de majorités', q => src(q.i).majorite || 0],
+    ['Autres PV (revenus, révolte, loi)', q => q.vp - ['actions', 'domination', 'soutien', 'majorite'].reduce((a, k) => a + (src(q.i)[k] || 0), 0)],
+    ['Sièges à l’Assemblée', q => E.seatsTotal(q)],
+    ['Espions posés', q => E.spiesOn(q)],
+    ['Influence Invisibles / Scientistes / Orfèvres / Insurgés', q => FACS.map(f => q.inf[f]).join(' / ')],
+    ['Revenu (or par manche)', q => incomeValue(q.inc)],
+    ['Cartes jouées', q => q.played.length],
+    ['dont Inventions', q => E.inventions(q)],
+    ['Contrats validés', q => q.kval.length],
+    ['Tuiles Révolte', q => q.tiles.length],
+    ['Or / Éther / Robots restants', q => `${q.gold} / ${q.ether} / ${q.robot}`],
+    ['Cartes en main', q => q.hand.length],
+  ];
+  const ps = res.map(r => G.players[r.i]);
+  const tbl = `<table class="endt"><thead><tr><th></th>${ps.map((q, k) => `<th style="color:${q.color}">${k + 1}. ${esc(q.name)}</th>`).join('')}</tr></thead><tbody>${rows.map(([l, f]) => `<tr><td>${l}</td>${ps.map(q => `<td>${f(q)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  modal(`<h2>${me === 0 ? 'Victoire ! Votre famille dirige Itheria.' : 'Fin de partie'}</h2>${tbl}<p class="note">Départage : ${res.map(r => esc(r.name) + ' ' + r.tb).join(' · ')}</p><button class="big" onclick="location.reload()">Nouvelle partie</button>`);
   setPrompt(`<div class="who">Partie terminée</div><div class="t">${esc(res[0].name)} l'emporte avec ${res[0].vp} PV.</div>`);
 }
 document.addEventListener('click', ev => {

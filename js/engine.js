@@ -9,11 +9,13 @@ const PHASE_NAME = { actions: 'Actions', domination: 'Domination', loi: 'Loi', s
 const ROMAN = ['', 'I', 'II', 'III'];
 
 function rngNext(G) { // mulberry32
+  G._drew = 1;
   let t = (G.seed = (G.seed + 0x6D2B79F5) | 0);
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+class UndoTurn extends Error { }
 function shuffle(G, a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rngNext(G) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function parseEff(s) { return (s || '').split(' ').filter(Boolean); }
 
@@ -80,7 +82,18 @@ class Engine {
   law(id) { return this.G.law === id; }
   async ask(p, q) {
     if (this.sim || !this.io || (p.ai && !this.net)) return AI.decide(this, p, q);
-    return this.io.ask(p, q);
+    const v = await this.io.ask(p, q);
+    if (v && v.__undo && this.canUndo(p)) throw new UndoTurn();
+    return v;
+  }
+  // retour arrière : un joueur humain peut refaire son tour tant qu'il n'a rien pioché (information cachée)
+  canUndo(p) { return !!(this.undoSnap && this.undoSnap.p === p.i && !this.G._drew && !this.net && !this.sim); }
+  undoDirty() { return !!(this.undoSnap && this.G.log.length !== this.undoSnap.G.log.length); }
+  restoreSnap(snap) {
+    const G = this.G, pls = G.players, s = structuredClone(snap), np = s.players;
+    for (const k of Object.keys(G)) delete G[k];
+    Object.assign(G, s); G.players = pls;
+    pls.forEach((pl, i) => { for (const k of Object.keys(pl)) delete pl[k]; Object.assign(pl, np[i]); });
   }
   async choose(p, q) { // raccourci : si une seule option, pas de question
     if (!q.o.length) return null;
@@ -118,8 +131,8 @@ class Engine {
     if ((m = tok.match(/^(inc|vp|gold|ether|robot|rev|draw|drawR)(\d+)$/))) {
       const k = +m[2], t = m[1];
       if (t === 'inc') return this.incUp(p, k);
+      if (t === 'vp') { for (let i = 0; i < k; i++) { p.vp++; await this.fx('res', p, { r: 'vp', k: 1 }); } return; }
       if (t !== 'inc' && t !== 'drawR') await this.fx('res', p, { r: t, k });
-      if (t === 'vp') { p.vp += k; return; }
       if (t === 'gold') { p.gold += k; return; }
       if (t === 'ether') { p.ether += k; return; }
       if (t === 'robot') { p.robot += k; return; }
@@ -152,10 +165,10 @@ class Engine {
   async applyEff(p, s, ctx) { for (const t of parseEff(s)) { if (this.G.over) return; await this.gain(p, t, ctx); } }
 
   async incUp(p, k) {
-    await this.fx('inc', p, { k });
     for (let i = 0; i < k; i++) {
       if (p.inc >= INC_MAX) break;
       p.inc++;
+      await this.fx('inc', p, { k: 1 });
       const b = INC_BON[p.inc];
       if (b) await this.gain(p, b);
     }
@@ -173,8 +186,8 @@ class Engine {
     if (p.automa) return;
     for (let i = 0; i < k; i++) {
       if (p.inf[f] >= 11) return;
-      await this.fx('inf', p, { f });
       p.inf[f]++;
+      await this.fx('inf', p, { f });
       const b = TRACK[f][p.inf[f]];
       if (!b) continue;
       if (b === 'PW') await this.trackPower(p, f, PW_LV[f].indexOf(p.inf[f]));
@@ -205,7 +218,7 @@ class Engine {
 
   // ---------- cartes ----------
   reshuffle() { const G = this.G; if (!G.deck.length && G.discard.length) { G.deck = shuffle(G, G.discard); G.discard = []; this.log('La défausse est mélangée pour former une nouvelle pioche.'); } }
-  drawDeck(p) { this.reshuffle(); const id = this.G.deck.pop(); if (id) p.hand.push(id); return id; }
+  drawDeck(p) { this.G._drew = 1; this.reshuffle(); const id = this.G.deck.pop(); if (id) p.hand.push(id); return id; }
   refillRiver() { const G = this.G; while (G.river.length < 4) { this.reshuffle(); const id = G.deck.pop(); if (!id) break; G.river.push(id); } }
   async drawRiver(p) {
     const G = this.G;
@@ -220,7 +233,7 @@ class Engine {
     const bs = ['arme', 'pers', 'cons', 'gear', 'INV', 'SCI', 'ORF', 'INS'];
     const b = await this.choose(p, { k: 'badge', t: 'Choisissez un badge à chercher', o: bs.map(x => ({ l: BADGE_NAME[x], v: x, img: 'img/i/b_' + x + '.webp' })) });
     for (let i = 0; i < 200; i++) {
-      this.reshuffle(); const id = this.G.deck.pop(); if (!id) return;
+      this.G._drew = 1; this.reshuffle(); const id = this.G.deck.pop(); if (!id) return;
       if (C[id].badges.includes(b)) { p.hand.push(id); this.log(`${p.name} trouve ${C[id].name}.`, p); return; }
       this.G.discard.push(id);
     }
@@ -231,7 +244,7 @@ class Engine {
     opts.push({ l: 'Première invention de la pioche', v: '_deck' });
     const v = await this.choose(p, { k: 'river', t: 'Prenez une Invention', o: opts });
     if (v !== '_deck') { G.river.splice(G.river.indexOf(v), 1); p.hand.push(v); return; }
-    for (let i = 0; i < 200; i++) { this.reshuffle(); const id = G.deck.pop(); if (!id) return; if (C[id].kind === 'I') { p.hand.push(id); return; } G.discard.push(id); }
+    for (let i = 0; i < 200; i++) { G._drew = 1; this.reshuffle(); const id = G.deck.pop(); if (!id) return; if (C[id].kind === 'I') { p.hand.push(id); return; } G.discard.push(id); }
   }
 
   // ---------- conditions & paiement ----------
@@ -488,7 +501,7 @@ class Engine {
   }
 
   // ---------- contrats ----------
-  drawKPile() { const pile = this.G.kpile[this.G.round]; return pile.pop() || null; }
+  drawKPile() { this.G._drew = 1; const pile = this.G.kpile[this.G.round]; return pile.pop() || null; }
   refillContracts() { const G = this.G, n = this.law('ORF5') ? 4 : 3; while (G.kpub.length < n) { const id = this.drawKPile(); if (!id) break; G.kpub.push(id); } }
   async takePublicContract(p) {
     await this.fx('contract', p, {});
@@ -497,6 +510,7 @@ class Engine {
     if (!G.kpub.length) return;
     if (this.law('ORF5') && !p.ktr.slice(0, p.slots).some(x => !x)) { this.log(`${p.name} n'a plus d'emplacement libre (Rigueur commerciale).`, p); return; }
     const id = await this.choose(p, { k: 'contract', t: 'Prenez un contrat public', o: G.kpub.map(id => ({ l: CONTRACT_TXT[id] + ' → ' + effLabel(K[id].g), v: id, img: 'img/t/' + id + '.webp' })) });
+    if (!this.sim && this.io && this.io.onContract) await this.io.onContract(p, id);
     G.kpub.splice(G.kpub.indexOf(id), 1);
     await this.placeContract(p, id);
     if (this.hasPower(p, 'quantique')) { const id2 = this.drawKPile(); if (id2) await this.placeContract(p, id2); }
@@ -698,8 +712,13 @@ class Engine {
     if (this.law('INV13')) { const z = f === 'INV' ? null : f; if (z && this.spiesAt(p, z)) this.drawDeck(p); }
     if (this.hasPower(p, 'psycho')) await SPECIALS._psycho(this, p);
     // effets
+    let eff = sp.e;
+    if (!sp.dual && / refresh |^refresh |refresh$/.test(' ' + eff + ' ') && parseEff(eff).length > 1) {
+      const w = await this.ask(p, { k: 'pick', t: 'Renouvellement de la rivière : avant ou après les autres effets de la case ?', o: [{ l: 'Renouveler la rivière d’abord', v: 'before' }, { l: 'Effets de la case d’abord, puis renouveler', v: 'after' }] });
+      if (w === 'after') eff = parseEff(eff).filter(t => t !== 'refresh').concat(['refresh']).join(' ');
+    }
     if (sp.dual) await this.placeSeat(p, f);
-    else await this.applyEff(p, sp.e);
+    else await this.applyEff(p, eff);
     this.anim = prevAnim;
     // jouer une carte
     if (!p.automa) {
@@ -747,6 +766,19 @@ class Engine {
     }
   }
   async playerTurn(p) {
+    if (p.ai || this.sim || !this.io || this.net) return this.playerTurn2(p);
+    for (;;) {
+      this.G._drew = 0; this.undoSnap = { p: p.i, G: structuredClone(this.G) };
+      try { await this.playerTurn2(p); this.undoSnap = null; return; }
+      catch (err) {
+        if (!(err instanceof UndoTurn)) throw err;
+        this.restoreSnap(this.undoSnap.G); this.anim = null;
+        this.log(`${p.name} reprend son tour.`, p);
+        if (this.io.onUndo) await this.io.onUndo(p);
+      }
+    }
+  }
+  async playerTurn2(p) {
     p.once = {};
     for (let guard = 0; guard < 20; guard++) {
       const mv = await this.ask(p, { k: 'turn', t: 'À vous de jouer', p: p.i });
@@ -1014,6 +1046,7 @@ class Engine {
         G.phase = ph;
         if (this.io && this.io.onPhase && !this.sim) await this.io.onPhase(ph);
         this.log(`— Manche ${ROMAN[G.round]} : phase ${PHASE_NAME[ph]} —`);
+        const vp0 = this.P.map(q => q.vp);
         if (ph === 'actions') await this.phaseActions();
         if (ph === 'domination') await this.phaseDomination();
         if (ph === 'loi') await this.phaseLoi();
@@ -1021,6 +1054,7 @@ class Engine {
         if (ph === 'majorite') await this.phaseMajorite();
         if (ph === 'revenus') await this.phaseRevenus();
         if (ph === 'revolte') await this.phaseRevolte();
+        G.vpSrc = G.vpSrc || {}; this.P.forEach((q, i) => { const d = q.vp - vp0[i]; if (d) { const o = G.vpSrc[i] = G.vpSrc[i] || {}; o[ph] = (o[ph] || 0) + d; } });
         if (this.io && this.io.refresh && !this.sim) this.io.refresh();
       }
       if (G.round === 3) break;
