@@ -13,7 +13,6 @@ function initMenu() {
   cw.innerHTML = PCOLORS.map((c, i) => `<button class="sw${i === 0 ? ' on' : ''}" data-c="${c.c}" title="${c.name}" style="background:${c.c}"></button>`).join('');
   cw.onclick = ev => { const b = ev.target.closest('.sw'); if (!b) return; settings.color = b.dataset.c; cw.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b)); };
   $('#mN').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; settings.n = +b.dataset.n; $('#mN').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
-  $('#mLvl').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; settings.lvl = b.dataset.l; $('#mLvl').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#mSpd').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; SPEED = +b.dataset.s; $('#mSpd').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
   try { const n = localStorage.getItem('itheria.name'); if (n) $('#mName').value = n; } catch (e) { }
   $('#mGo').onclick = () => start();
@@ -45,7 +44,7 @@ function start(opt) {
   for (let i = 1; i < settings.n; i++) players.push({ name: names[i], color: others[i - 1].c, ai: true });
   if (opt.tuto) players.length = 3;
   G = Engine.newGame({ players, seed: opt.tuto ? 20261206 : undefined });
-  G.players.forEach(q => { if (q.ai) q.lvl = opt.tuto ? 'facile' : (settings.lvl || 'normale'); });
+  G.players.forEach(q => { if (q.ai) q.lvl = 'difficile'; });
   G.first = opt.tuto ? 0 : Math.floor(Math.random() * settings.n);
   ME = 0;
   E = new Engine(G, io);
@@ -61,7 +60,7 @@ let TUTO = null;
 const MYPL = () => `#side .pl[data-p="${ME}"]`;
 const TUTO_STEPS = {
   intro: [
-    { t: 'Bienvenue à Itheria', x: 'Tu diriges une famille qui veut devenir la plus influente de la cité. Le but : avoir le plus de <b>points de victoire (PV)</b> à la fin de la 3<sup>e</sup> manche.<br><br>Ce tutoriel est une vraie partie contre deux IA faciles. Lis chaque bulle, puis joue : je commenterai chaque nouveauté au moment où elle arrive.' },
+    { t: 'Bienvenue à Itheria', x: 'Tu diriges une famille qui veut devenir la plus influente de la cité. Le but : avoir le plus de <b>points de victoire (PV)</b> à la fin de la 3<sup>e</sup> manche.<br><br>Ce tutoriel est une vraie partie contre deux IA. Lis chaque bulle, puis joue : je commenterai chaque nouveauté au moment où elle arrive.' },
     { sel: '#board', t: 'Le plateau', x: 'Quatre factions se partagent la cité : les <b>Invisibles</b> (bleu), les <b>Scientistes</b> (vert), les <b>Orfèvres</b> (jaune) et les <b>Insurgés</b> (rouge). Chacune a ses cases d’action autour du plateau.<br><br>Au centre, l’<b>Assemblée</b> et ses sièges, qui rapportent des PV en fin de manche.' },
     { t: 'Le déroulement d’une manche', x: '1. <b>Actions</b> : à tour de rôle, chacun pose ses 7 émissaires sur les cases du plateau.<br>2. <b>Décomptes</b> : Domination, Loi, Soutien, puis Majorités (manches II et III) et Revenus.<br><br>La partie dure 3 manches. Je t’expliquerai chaque décompte quand il arrivera.' },
     { sel: '#majA', t: 'D’où viennent les PV ?', x: 'Surtout de deux sources :<br>• le <b>Soutien</b> : avoir le plus de sièges dans une région de l’Assemblée ;<br>• les <b>Majorités</b> : ces cartes, décomptées en fin de manches II et III (3 PV au 1<sup>er</sup>, 1 PV au 2<sup>e</sup>).<br><br>Survole une carte Majorité pour voir le classement actuel.' },
@@ -100,7 +99,7 @@ const TUTO_PHASE = {
   revenus: [{ sel: MYPL, t: 'Revenus', x: 'Chacun touche l’or de son revenu et les bonus de ses cartes. Les émissaires et les espions reviennent, de nouveaux contrats arrivent, et la loi votée entre en vigueur.' }],
   revolte: [{ sel: '#board', t: 'Révolte !', x: 'La cité se soulève : tous les sièges sont retirés, le plateau change et de nouvelles tuiles Révolte arrivent. Place à la dernière manche.' }],
 };
-TUTO_STEPS.end = [{ t: 'Bravo !', x: 'Tu as joué une partie complète d’Itheria. Le tableau de fin montre d’où viennent les PV de chacun.<br><br>Pour la suite : lance une partie contre l’IA en <b>Normale</b>, ou joue avec tes amis en ligne. L’<b>Aide de jeu</b> reste disponible en haut de l’écran.', last: 'Terminer' }];
+TUTO_STEPS.end = [{ t: 'Bravo !', x: 'Tu as joué une partie complète d’Itheria. Le tableau de fin montre d’où viennent les PV de chacun.<br><br>Pour la suite : lance une partie contre l’IA, ou joue avec tes amis en ligne. L’<b>Aide de jeu</b> reste disponible en haut de l’écran.', last: 'Terminer' }];
 function tutoAsk(p, q) {
   let key = q.k;
   if (key === 'turn' && G.round >= 2) key = 'turn' + G.round;
@@ -1170,7 +1169,7 @@ document.addEventListener('click', ev => {
 });
 function startNet(players, seed, mySeat, levels) {
   G = Engine.newGame({ players, seed });
-  G.players.forEach((q, i) => { if (levels && levels[i]) q.lvl = levels[i]; });
+  G.players.forEach(q => { if (q.ai) q.lvl = 'difficile'; });
   G.first = seed % players.length;
   ME = Math.max(0, mySeat); prevKeys = null; prevHand = null; pending = null; ticker.length = 0;
   E = new Engine(G, io); E.net = true;

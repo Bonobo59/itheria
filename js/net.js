@@ -91,7 +91,7 @@ function watchMine() {
 }
 async function peekTable(g) { const m = await NET.db.get(GP(g) + '/meta'); if (!m) return toast('Table introuvable.'); NET.peek = m; lobbyRender(); }
 const seatOf = (m, pid = myPid()) => (m.seats || []).indexOf(pid);
-const seatName = (m, i) => m.seats[i] === 'ai' ? `IA ${m.levels[i] || 'normale'}` : m.seats[i] ? (m.names[i] || 'Joueur') : 'Place libre';
+const seatName = (m, i) => m.seats[i] === 'ai' ? 'IA' : m.seats[i] ? (m.names[i] || 'Joueur') : 'Place libre';
 const myTurnIn = m => m.status === 'play' && m.turn === seatOf(m);
 function notifyTurn(m) {
   toast(`À toi de jouer : partie de ${m.names[0] || 'ITHERIA'}`);
@@ -129,14 +129,14 @@ async function setSeatAI(gid, i) {
   await NET.db.tx(GP(gid) + '/meta', m => {
     if (!m || m.status !== 'open' || m.host !== myPid()) return;
     if (m.seats[i] && m.seats[i] !== 'ai') return;
-    const cur = m.seats[i] === 'ai' ? LV.indexOf(m.levels[i] || 'normale') : 0, nx = LV[(cur + 1) % 4];
-    m.seats[i] = nx ? 'ai' : ''; m.levels[i] = nx; m.names[i] = nx ? 'IA ' + nx : ''; return m;
+    const on = m.seats[i] !== 'ai'; // une IA (toujours en niveau difficile) ou une place libre
+    m.seats[i] = on ? 'ai' : ''; m.levels[i] = on ? 'difficile' : ''; m.names[i] = on ? 'IA' : ''; return m;
   });
 }
 async function launchTable(gid) {
   const v = await NET.db.tx(GP(gid) + '/meta', m => {
     if (!m || m.status !== 'open' || m.host !== myPid()) return;
-    m.seats.forEach((s, i) => { if (!s) { m.seats[i] = 'ai'; m.levels[i] = 'normale'; m.names[i] = 'IA normale'; } });
+    m.seats.forEach((s, i) => { if (!s) { m.seats[i] = 'ai'; m.levels[i] = 'difficile'; m.names[i] = 'IA'; } });
     m.status = 'play'; m.upd = Date.now(); return m;
   });
   if (!v || v.status !== 'play') return toast('Impossible de lancer cette table.');
@@ -158,7 +158,7 @@ function showLobby() { $('#menu').hidden = true; $('#app').hidden = true; $('#lo
 function agoTxt(t) { const d = (Date.now() - (t || 0)) / 60000; return d < 1 ? 'à l’instant' : d < 60 ? `il y a ${Math.round(d)} min` : d < 1440 ? `il y a ${Math.round(d / 60)} h` : `il y a ${Math.round(d / 1440)} j`; }
 function gameLine(g, m) {
   const host = m.host === myPid();
-  const seatsH = m.seats.map((s, i) => `<span class="lseat ${s ? (s === 'ai' ? 'ai' : 'hum') : 'free'}" style="--pc:${PCOLORS[i].c}">${esc(seatName(m, i))}${host && m.status === 'open' && (!s || s === 'ai') ? ` <button class="mini" data-lai="${g}:${i}" title="Mettre une IA / changer son niveau">🤖</button>` : ''}</span>`).join('');
+  const seatsH = m.seats.map((s, i) => `<span class="lseat ${s ? (s === 'ai' ? 'ai' : 'hum') : 'free'}" style="--pc:${PCOLORS[i].c}">${esc(seatName(m, i))}${host && m.status === 'open' && (!s || s === 'ai') ? ` <button class="mini" data-lai="${g}:${i}" title="Mettre ou retirer une IA">🤖</button>` : ''}</span>`).join('');
   let st, btn = '';
   if (m.status === 'open') { st = `Table ouverte · ${m.seats.filter(Boolean).length}/${m.nb}${m.nb === 2 ? ' (+ Automa)' : ''}`; btn = host ? `<button class="lbtn primary" data-llaunch="${g}">Lancer${m.seats.some(x => !x) ? ' (places libres → IA)' : ''}</button><button class="lbtn" data-lcopy="${g}">🔗 Lien</button><button class="lbtn" data-lleave="${g}">Supprimer</button>` : `<span class="muted">En attente de l’hôte</span><button class="lbtn" data-lleave="${g}">Quitter</button>`; }
   else if (m.status === 'end') { st = 'Partie terminée' + (m.result ? ' · ' + esc(m.result) : ''); btn = `<button class="lbtn" data-lopen="${g}">Revoir</button><button class="lbtn" data-lforget="${g}">Retirer</button>`; }
@@ -185,7 +185,7 @@ function lobbyRender() {
       <p class="muted small">Les parties sont enregistrées en ligne : tu peux fermer le jeu et revenir jouer ton tour plus tard. Les tours des IA sont joués par l’appareil d’un joueur qui a la partie ouverte.</p></div>
       <div class="lcard"><h2>Créer une table</h2>
         <div class="lrow">${[2, 3, 4].map(n => `<button class="lbtn primary" data-lnew="${n}">${n} joueurs${n === 2 ? ' + Automa' : ''}</button>`).join('')}</div>
-        <p class="muted small">L’hôte peut mettre une IA sur chaque place libre (🤖, plusieurs clics pour changer le niveau).</p></div>
+        <p class="muted small">L’hôte peut mettre une IA sur chaque place libre (🤖 : un clic pour l’ajouter, un autre pour la retirer).</p></div>
       <div class="lcard"><h2>Tables ouvertes</h2>${open.length ? open.map(t => `<div class="lopen"><span><b>${esc(t.name)}</b> · ${t.n}/${t.nb} joueurs · ${agoTxt(t.at)}</span><button class="lbtn primary" data-ljoin="${t.gid}">Rejoindre</button></div>`).join('') : '<p class="muted">Aucune table ouverte pour l’instant.</p>'}</div>
     </div>
     <div class="lcol">
