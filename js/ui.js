@@ -16,7 +16,8 @@ function initMenu() {
   $('#mLvl').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; settings.lvl = b.dataset.l; $('#mLvl').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
   $('#mSpd').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; SPEED = +b.dataset.s; $('#mSpd').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
   try { const n = localStorage.getItem('itheria.name'); if (n) $('#mName').value = n; } catch (e) { }
-  $('#mGo').onclick = start;
+  $('#mGo').onclick = () => start();
+  $('#mTuto').onclick = () => start({ tuto: 1 });
   $('#mAid').onclick = () => $('#bAid').click();
   $('#mCards').onclick = catalog;
   $('#mRules').onclick = () => modal(`<h2>Les lois</h2><p class="note">Chaque faction a 4 lois. À la fin des manches I et II, la faction qui domine l'Assemblée fait voter une de ses lois, active pendant la manche suivante.</p><div class="lawgrid">${FACS.map(f => Object.keys(LAWS).filter(k => LAWS[k].fac === f).map(k => `<div class="lawc2"><img src="img/c/law_${k}.webp" data-zoom="img/c/law_${k}.webp" alt=""><div>${facLogo(f)}<b>${esc(LAWS[k].name)}</b><br><span class="note">${esc(LAWS[k].txt)}</span></div></div>`).join('')).join('')}</div>`);
@@ -34,34 +35,138 @@ function catalog() {
   draw();
 }
 const AI_NAMES = ['Ghost', 'Sigfried', 'Viktor', 'Elsa', 'Igor', 'Vander'];
-function start() {
+function start(opt) {
+  opt = opt && opt.tuto ? opt : {};
   settings.name = ($('#mName').value || 'Vous').trim().slice(0, 16);
   try { localStorage.setItem('itheria.name', settings.name); } catch (e) { }
   const others = PCOLORS.filter(c => c.c !== settings.color);
   const names = AI_NAMES.slice().sort(() => Math.random() - 0.5);
   const players = [{ name: settings.name, color: settings.color, ai: false }];
   for (let i = 1; i < settings.n; i++) players.push({ name: names[i], color: others[i - 1].c, ai: true });
-  G = Engine.newGame({ players });
-  G.players.forEach(q => { if (q.ai) q.lvl = settings.lvl || 'normale'; });
-  G.first = Math.floor(Math.random() * settings.n);
+  if (opt.tuto) players.length = 3;
+  G = Engine.newGame({ players, seed: opt.tuto ? 20261206 : undefined });
+  G.players.forEach(q => { if (q.ai) q.lvl = opt.tuto ? 'facile' : (settings.lvl || 'normale'); });
+  G.first = opt.tuto ? 0 : Math.floor(Math.random() * settings.n);
   ME = 0;
   E = new Engine(G, io);
   $('#menu').hidden = true; $('#app').hidden = false;
   render();
-  E.run().catch(err => { console.error(err); setPrompt(`<div class="t">Erreur : ${esc(err.message)}</div>`); });
+  const go = () => E.run().catch(err => { console.error(err); setPrompt(`<div class="t">Erreur : ${esc(err.message)}</div>`); });
+  if (opt.tuto) { TUTO = { seen: new Set() }; SPEED = 900; setPrompt('<div class="who">Tutoriel</div><div class="t">Découverte d\u2019Itheria</div>'); coach(TUTO_STEPS.intro).then(go); }
+  else go();
+}
+
+// ---------- tutoriel : une vraie partie commentée, bulle par bulle ----------
+let TUTO = null;
+const MYPL = () => `#side .pl[data-p="${ME}"]`;
+const TUTO_STEPS = {
+  intro: [
+    { t: 'Bienvenue à Itheria', x: 'Tu diriges une famille qui veut devenir la plus influente de la cité. Le but : avoir le plus de <b>points de victoire (PV)</b> à la fin de la 3<sup>e</sup> manche.<br><br>Ce tutoriel est une vraie partie contre deux IA faciles. Lis chaque bulle, puis joue : je commenterai chaque nouveauté au moment où elle arrive.' },
+    { sel: '#board', t: 'Le plateau', x: 'Quatre factions se partagent la cité : les <b>Invisibles</b> (bleu), les <b>Scientistes</b> (vert), les <b>Orfèvres</b> (jaune) et les <b>Insurgés</b> (rouge). Chacune a ses cases d’action autour du plateau.<br><br>Au centre, l’<b>Assemblée</b> et ses sièges, qui rapportent des PV en fin de manche.' },
+    { t: 'Le déroulement d’une manche', x: '1. <b>Actions</b> : à tour de rôle, chacun pose ses 7 émissaires sur les cases du plateau.<br>2. <b>Décomptes</b> : Domination, Loi, Soutien, puis Majorités (manches II et III) et Revenus.<br><br>La partie dure 3 manches. Je t’expliquerai chaque décompte quand il arrivera.' },
+    { sel: '#majA', t: 'D’où viennent les PV ?', x: 'Surtout de deux sources :<br>• le <b>Soutien</b> : avoir le plus de sièges dans une région de l’Assemblée ;<br>• les <b>Majorités</b> : ces cartes, décomptées en fin de manches II et III (3 PV au 1<sup>er</sup>, 1 PV au 2<sup>e</sup>).<br><br>Survole une carte Majorité pour voir le classement actuel.' },
+  ],
+  keep4: [
+    { sel: '#me', t: 'Ta main de départ', x: 'Tu reçois 8 cartes et tu en gardes 4.<br>• En haut à gauche : le <b>coût en or</b> (tu commences avec 16 or).<br>• En haut à droite : la <b>faction</b> de la carte.<br><br>Une carte ne se joue qu’après une action posée <b>chez sa faction</b>. Garde plutôt des cartes pas trop chères, de deux factions au plus. Survole une carte pour l’agrandir.' },
+    { sel: '#kA', t: 'Les contrats publics', x: 'Ces contrats sont des objectifs. Tu pourras en prendre un avec une action, puis le valider quand tu remplis sa condition pour gagner sa récompense. Garde-les en tête en choisissant tes cartes.' },
+    { t: 'À toi', x: 'Clique 4 cartes dans ta main, puis clique <b>Valider</b>.' },
+  ],
+  turn: [
+    { sel: MYPL, t: 'Ta zone joueur', x: 'Première ligne : <b>or, éther, robots, révolte</b>. En dessous : émissaires restants, espions disponibles, cartes en main et tuiles Révolte prises.<br><br>En haut à droite : ton <b>revenu</b> (l’or reçu à chaque phase de Revenus) et tes <b>PV</b>.' },
+    { sel: '#board', t: 'Poser des émissaires', x: 'Les cases qui brillent sont celles où tu peux jouer. Chacune demande 1 ou 2 émissaires et donne son effet : survole-la pour le lire.<br><br>Une case prise par un adversaire est bloquée, sauf en payant 3 robots. La case bleue « piocher une carte » est ouverte à tous.' },
+    { t: 'Puis jouer une carte', x: 'Après une action sur le plateau, tu peux jouer <b>une</b> carte de ta main <b>de la faction de la case</b>, en payant son coût.<br><br>C’est le cœur du jeu : choisis tes cases selon les cartes que tu veux poser.' },
+    { sel: '#board', t: 'La domination', x: 'Chaque émissaire compte pour la faction de sa case, chaque espion aussi. Les compteurs dans les coins du plateau montrent qui domine.<br><br>À la fin de la manche, dans chaque faction, le 1<sup>er</sup> pose un <b>siège</b> à l’Assemblée et le 2<sup>e</sup> gagne 1 influence.' },
+    { sel: '#board', t: 'Les pistes d’influence', x: 'Autour du plateau, une piste par faction. Tu y montes en posant des sièges, grâce à certaines cases ou cartes. Des bonus jalonnent chaque piste, et les cases <b>3</b> et <b>8</b> débloquent un pouvoir : espions en plus (Invisibles), invention secrète (Scientistes), 3<sup>e</sup> contrat (Orfèvres), tuiles Révolte chères (Insurgés).' },
+    { sel: '#tilesA', t: 'Les actions personnelles', x: 'Au lieu de poser des émissaires, tu peux faire jusqu’à deux <b>actions personnelles</b> : acheter une tuile Révolte (avec tes points de révolte) ou valider un contrat rempli. Clique directement la tuile ou le contrat quand il brille.' },
+    { sel: '#prompt', t: 'Passer, vendre, annuler', x: 'Quand tu n’as plus rien d’utile à faire, clique <b>Passer</b> : tu ne joues plus de la manche.<br>« Vendre des cartes » rapporte 1 or par carte défaussée.<br>Tu t’es trompé ? « Refaire mon tour » annule tout ton tour.' },
+    { t: 'À toi de jouer !', x: 'Commence par une case qui te permet ensuite de poser une de tes cartes. Les IA jouent après toi.' },
+  ],
+  card: [{ sel: '#me', t: 'Jouer une carte', x: 'Les cartes jouables brillent dans ta main. Clique-en une pour la poser (le coût est payé en or, ou avec des robots si besoin), ou choisis « Ne pas jouer de carte ».<br><br>L’effet <b>Flash</b> s’applique tout de suite et dépend de la manche. Les <b>badges</b> de la carte comptent pour les majorités.' }],
+  boost: [{ t: 'Le boost', x: 'Certaines cartes ont un effet <b>Boost</b> en bas : paie l’éther indiqué pour l’ajouter. Clique la zone entourée de jaune sur la carte pour booster, ou refuse.' }],
+  seat: [{ sel: '#board', t: 'Poser un siège', x: 'Clique une zone de l’Assemblée en surbrillance. Un siège donne +1 influence chez sa faction et compte pour le Soutien en fin de manche.<br><br>Les sièges Invisibles (bleus) peuvent aller dans n’importe quelle région.' }],
+  spyZone: [{ sel: '#board', t: 'Poser un espion', x: 'Clique une zone d’espion en surbrillance (Scientistes, Orfèvres ou Insurgés). Un espion compte 1 point de domination chez cette faction <b>à chaque manche</b>, et départage les égalités.<br><br>Tu en as 2 ; la piste des Invisibles en débloque 2 de plus.' }],
+  contract: [{ sel: '#kA', t: 'Prendre un contrat', x: 'Choisis un contrat public. Posé sur un emplacement libre de ton plateau, il te donne tout de suite le bonus de l’emplacement (2 or ou 1 révolte).<br><br>Quand tu remplis sa condition, valide-le avec une action personnelle pour gagner sa récompense.' }],
+  tile: [{ sel: '#tilesA', t: 'Les tuiles Révolte', x: 'Une tuile se paie avec tes points de <b>révolte</b> (les poings rouges) et donne tout de suite son bonus. Ta 3<sup>e</sup> tuile rapporte aussi 1 éther. Les tuiles de 4 et plus demandent 3 d’influence chez les Insurgés.' }],
+  payW: [{ t: 'Payer', x: 'Choisis comment payer. Les robots remplacent de l’or (1 robot = 1 or sur une carte Faction, 2 or sur une Invention) ou de l’éther (2 robots = 1 éther).' }],
+  secret: [{ t: 'L’invention secrète', x: 'Ton influence Scientistes atteint 3 : choisis une invention secrète. Survole-les pour lire leur pouvoir permanent. À 8 d’influence, elle passe au niveau 2.' }],
+  turn2: [{ sel: '#majA', t: 'Manche II', x: 'Les deux majorités de la <b>manche 2</b> seront décomptées à la fin de cette manche. Survole-les pour voir où tu en es, et vise-les avec tes cartes.' }],
+  turn3: [{ sel: '#board', t: 'Dernière manche', x: 'L’Assemblée n’a plus que deux camps : Invisibles / Insurgés et Scientistes / Orfèvres. Les contrats deviennent des contrats de contrebande, à payer en ressources. Les majorités de la manche 3 et la tuile permanente seront décomptées à la fin : tout se joue maintenant !' }],
+};
+const TUTO_PHASE = {
+  domination: [{ sel: '#board', t: 'Décompte : Domination', x: 'Pour chaque faction, on compte émissaires + espions.<br>• 1<sup>er</sup> : pose un siège chez cette faction (+1 PV en manche III).<br>• 2<sup>e</sup> : +1 influence.<br>En cas d’égalité, le joueur qui a le plus d’espions l’emporte.' }],
+  loi: [{ t: 'Décompte : Loi', x: 'La région de l’Assemblée qui compte le plus de sièges fait voter une loi de sa faction (en cas d’égalité : une loi des Invisibles). Elle s’applique pendant toute la manche suivante : tu la retrouves en haut de l’écran.' }],
+  soutien: [{ sel: '#board', t: 'Décompte : Soutien', x: 'Dans chaque région, le joueur qui a le plus de sièges marque des PV : 1 PV en manche I ; 2 PV et 1 PV au 2<sup>e</sup> en manche II ; 3 et 1 en manche III.<br><br>Ceux qui marquent retirent ensuite la moitié de leurs sièges dans la région (arrondie au-dessus).' }],
+  majorite: [{ sel: '#majA', t: 'Décompte : Majorités', x: 'On compare les joueurs sur chaque carte Majorité de la manche : 3 PV au 1<sup>er</sup>, 1 PV au 2<sup>e</sup>. À la manche 3, la tuile permanente s’ajoute : tuiles Révolte ou contrats validés, selon le camp majoritaire de l’Assemblée.' }],
+  revenus: [{ sel: MYPL, t: 'Revenus', x: 'Chacun touche l’or de son revenu et les bonus de ses cartes. Les émissaires et les espions reviennent, de nouveaux contrats arrivent, et la loi votée entre en vigueur.' }],
+  revolte: [{ sel: '#board', t: 'Révolte !', x: 'La cité se soulève : tous les sièges sont retirés, le plateau change et de nouvelles tuiles Révolte arrivent. Place à la dernière manche.' }],
+};
+TUTO_STEPS.end = [{ t: 'Bravo !', x: 'Tu as joué une partie complète d’Itheria. Le tableau de fin montre d’où viennent les PV de chacun.<br><br>Pour la suite : lance une partie contre l’IA en <b>Normale</b>, ou joue avec tes amis en ligne. L’<b>Aide de jeu</b> reste disponible en haut de l’écran.', last: 'Terminer' }];
+function tutoAsk(p, q) {
+  let key = q.k;
+  if (key === 'turn' && G.round >= 2) key = 'turn' + G.round;
+  if (key === 'pay') key = 'payW';
+  if (!TUTO_STEPS[key] || TUTO.seen.has(key)) return;
+  TUTO.seen.add(key);
+  setTimeout(() => { if (TUTO) coach(TUTO_STEPS[key]); }, 350);
+}
+async function tutoPhase(ph) {
+  if (!TUTO_PHASE[ph] || TUTO.seen.has('ph:' + ph)) return;
+  TUTO.seen.add('ph:' + ph);
+  await coach(TUTO_PHASE[ph]);
+}
+let coachQ = Promise.resolve();
+function coach(steps) { coachQ = coachQ.then(() => coachRun(steps)); return coachQ; }
+async function coachRun(steps) {
+  for (let i = 0; i < steps.length; i++) { if (!TUTO) return; await coachBubble(steps[i], i, steps.length); }
+}
+function coachBubble(st, i, n) {
+  return new Promise(res => {
+    const blk = document.createElement('div'); blk.className = 'cblk';
+    const spot = document.createElement('div'); spot.className = 'cspot';
+    const bub = document.createElement('div'); bub.className = 'cbub';
+    const sel = typeof st.sel === 'function' ? st.sel() : st.sel, el = sel && document.querySelector(sel);
+    bub.innerHTML = `<div class="ch"><span class="ctag">Tutoriel</span>${n > 1 ? `<span class="cn">${i + 1}/${n}</span>` : ''}</div><h3>${st.t}</h3><p>${st.x}</p><div class="cb"><button class="cskip">Passer le tutoriel</button><button class="cnext">${st.last || (i + 1 < n ? 'Suivant' : 'Compris !')}</button></div>`;
+    document.body.append(blk, spot, bub);
+    const place = () => {
+      const W = Math.min(380, innerWidth - 24); bub.style.width = W + 'px';
+      const bh = bub.offsetHeight;
+      if (!el) { spot.style.display = 'none'; blk.classList.add('dim'); bub.style.left = (innerWidth - W) / 2 + 'px'; bub.style.top = Math.max(12, (innerHeight - bh) / 2) + 'px'; return; }
+      const r0 = el.getBoundingClientRect(), pad = 6;
+      const r = { l: Math.max(4, r0.left - pad), t: Math.max(4, r0.top - pad), r: Math.min(innerWidth - 4, r0.right + pad), b: Math.min(innerHeight - 4, r0.bottom + pad) };
+      Object.assign(spot.style, { display: 'block', left: r.l + 'px', top: r.t + 'px', width: (r.r - r.l) + 'px', height: (r.b - r.t) + 'px' });
+      let x, y;
+      if (innerWidth - r.r >= W + 16) { x = r.r + 12; y = r.t; }
+      else if (r.l >= W + 16) { x = r.l - W - 12; y = r.t; }
+      else if (innerHeight - r.b >= bh + 16) { x = r.l; y = r.b + 12; }
+      else if (r.t >= bh + 16) { x = r.l; y = r.t - bh - 12; }
+      else { x = (innerWidth - W) / 2; y = innerHeight - bh - 16; }
+      bub.style.left = Math.max(12, Math.min(innerWidth - W - 12, x)) + 'px';
+      bub.style.top = Math.max(12, Math.min(innerHeight - bh - 12, y)) + 'px';
+    };
+    if (el) { const r = el.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) el.scrollIntoView({ block: r.height > innerHeight * .7 ? 'start' : 'center' }); }
+    place(); const onR = () => place(); addEventListener('resize', onR); addEventListener('scroll', onR, true);
+    bub.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 250 });
+    const close = () => { removeEventListener('resize', onR); removeEventListener('scroll', onR, true); blk.remove(); spot.remove(); bub.remove(); res(); };
+    bub.querySelector('.cnext').onclick = close;
+    bub.querySelector('.cskip').onclick = () => { TUTO = null; SPEED = 700; close(); };
+  });
 }
 
 // ---------- io pour le moteur ----------
 const localAsk = (p, q) => new Promise(res => { pending = { p, q, res }; render(); showPrompt(); });
 const FAST = () => !!(window.NETG && window.NETG.catchup);
 const io = {
-  ask(p, q) { return window.NETG && window.netAsk ? window.netAsk(p, q, localAsk) : localAsk(p, q); },
+  ask(p, q) {
+    const r = window.NETG && window.netAsk ? window.netAsk(p, q, localAsk) : localAsk(p, q);
+    if (TUTO && p.i === ME) tutoAsk(p, q);
+    return r;
+  },
   onLog(msg, p) { ticker.unshift(msg); ticker.length = 4; if (!pending) renderTicker(); },
   async onTurn(p) { render(); if (FAST()) return; if (p.ai || p.automa) { setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">réfléchit…</div><div class="ticker" id="tick"></div>`); renderTicker(); await sleep(SPEED); } },
-  async onPhase(ph) { render(); if (FAST()) return; setPrompt(`<div class="who">Manche ${ROMAN[G.round]} — ${PHASE_NAME[ph]}</div><div class="ticker" id="tick"></div>`); renderTicker(); await sleep(Math.min(900, SPEED + 200)); },
+  async onPhase(ph) { render(); if (FAST()) return; setPrompt(`<div class="who">Manche ${ROMAN[G.round]} — ${PHASE_NAME[ph]}</div><div class="ticker" id="tick"></div>`); renderTicker(); await sleep(Math.min(900, SPEED + 200)); if (TUTO) await tutoPhase(ph); },
   refresh() { render(); },
   onCardPlayed() { },
-  onEnd(res) { render(); endModal(res); },
+  onEnd(res) { render(); endModal(res); if (TUTO) setTimeout(() => coach(TUTO_STEPS.end), 600); },
 };
 const ticker = [];
 function renderTicker() { const t = $('#tick'); if (t) t.innerHTML = ticker.map(m => `<div>${esc(m)}</div>`).join(''); }
@@ -819,7 +924,7 @@ function playerCard(q) {
   <div class="plh"><img class="av" src="${mimg('em1', q.color)}" alt=""><div class="nm">${esc(q.name)}${q.i === ME ? ' <span style="font-size:14px;color:var(--mute)">(vous)</span>' : ''}<small>${st || '&nbsp;'}</small></div><span class="chip inch" data-r="inc" title="Revenu">${IC.inc}${incomeValue(q.inc)}</span><div class="vpb" data-r="vp" title="Points de victoire">${IC.vp}${q.vp}</div></div>
   <div class="chips"><span class="chip" data-r="gold" title="Or">${IC.gold}${q.gold}</span><span class="chip" data-r="ether" title="Éther">${IC.ether}${q.ether}</span><span class="chip" data-r="robot" title="Robots">${IC.robot}${q.robot}</span><span class="chip" data-r="rev" title="Révolte">${IC.rev}${q.rev}</span></div>
   <div class="chips"><span class="chip" title="Émissaires restants"><img src="${mimg('em1', q.color)}" alt="">${q.em}</span><span class="chip" title="Espions disponibles (pas encore posés)"><img src="${mimg('spy', q.color)}" alt="">${Math.max(0, E.spMax(q) - E.spiesOn(q))}</span><span class="chip" data-r="draw" title="Cartes en main">${IC.card}${q.hand.length}</span><span class="chip" data-r="tiles" title="Tuiles Révolte prises"><img class="tli" src="img/i/tilei.webp" alt="">${q.tiles.length}</span></div>
-  <div class="badges">${[['INV', 'SCI', 'ORF', 'INS'], ['arme', 'pers', 'cons', 'gear']].map(grp => `<span class="bgrp">${grp.map(b => { const n = E.badgeCount(q, b); return `<span class="${n ? '' : 'none'}" title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n ? n : ''}</span>`; }).join('')}</span>`).join('')}</div><div class="ktt">Contrat</div><div class="kts">${q.ktr.slice(0, q.slots).map((id, ki) => !id ? `<span class="ktc empty" title="Emplacement libre : ${esc(E.slotLabel(q, ki))} en posant un contrat"><img src="img/i/${ki === 2 ? 'ks2_' + q.color.slice(1) : 'ks' + ki}.webp" alt=""></span>` : `<span class="ktc${valPick(q, ki) ? ' pick' : ''}" data-kv="${ki}" data-zoom="img/t/${id}.webp" title="${esc(CONTRACT_TXT[id])}" style="background-image:url(img/t/${id}.webp)"></span>`).join('')}<span class="kvn" title="Contrats validés">${IC.ktr}${q.kval.length}</span></div>${invRow(q)}</div>`;
+  <div class="badges">${[['INV', 'SCI', 'ORF', 'INS'], ['arme', 'pers', 'cons', 'gear']].map(grp => `<span class="bgrp">${grp.map(b => { const n = E.badgeCount(q, b); return `<span class="${n ? '' : 'none'}" title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n ? n : ''}</span>`; }).join('')}</span>`).join('')}</div><div class="ktt">Contrat</div><div class="kts">${q.ktr.slice(0, q.slots).map((id, ki) => !id ? `<span class="ktc empty" title="Emplacement libre : ${esc(E.slotLabel(q, ki))} en posant un contrat"><img src="img/i/${ki === 2 ? 'ks2_' + q.color.slice(1) : 'ks' + ki}.webp" alt=""></span>` : `<span class="ktc${valPick(q, ki) ? ' pick' : ''}" data-kv="${ki}" data-zoom="img/t/${id}.webp" title="${esc(CONTRACT_TXT[id])}" style="background-image:url(img/t/${id}.webp)"></span>`).join('')}<span class="kvn" title="Contrats validés"><img src="img/i/kval.webp" alt="">${q.kval.length}</span></div>${invRow(q)}</div>`;
 }
 const REV_POS = [[945, 645], [915, 590], [945, 540], [915, 490], [945, 440], [915, 385], [945, 335]];
 function tableau(q) {

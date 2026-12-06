@@ -54,6 +54,18 @@ h1,h2,h3,.sc{font-family:'Marcellus SC',Georgia,serif;font-weight:400;letter-spa
 .htiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .htile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;font:600 15px 'Josefin Sans',sans-serif;color:var(--ink,#f0e6d8);background:rgba(42,25,48,.92);border:1px solid var(--line);border-radius:14px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4);transition:transform .15s,border-color .15s}
 .htile img{height:62px;max-width:90%;object-fit:contain;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+.cblk{position:fixed;inset:0;z-index:300}
+.cblk.dim{background:rgba(10,4,12,.6)}
+.cspot{position:fixed;z-index:301;border-radius:14px;box-shadow:0 0 0 3px var(--gold2),0 0 0 9999px rgba(10,4,12,.6),0 0 30px 6px rgba(241,212,140,.45);pointer-events:none;transition:all .25s}
+.cbub{position:fixed;z-index:302;background:linear-gradient(180deg,#3b2445,#2a1832);border:1px solid var(--gold);border-radius:14px;padding:14px 16px 12px;box-shadow:0 14px 40px rgba(0,0,0,.7);color:#f3e7d0;font:15px/1.45 'Josefin Sans',sans-serif}
+.cbub .ch{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.cbub .ctag{font:700 11px 'Josefin Sans',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold2)}
+.cbub .cn{font-size:12px;color:var(--mute)}
+.cbub h3{margin:0 0 6px;font:22px 'Marcellus SC',serif;color:var(--gold2)}
+.cbub p{margin:0}
+.cbub .cb{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+.cbub .cnext{background:linear-gradient(180deg,#f0d58f,#c99a3e);color:#2a1606;border:0;border-radius:9px;padding:8px 18px;font:700 15px 'Josefin Sans',sans-serif;cursor:pointer}
+.cbub .cskip{background:none;border:0;color:var(--mute);font:13px 'Josefin Sans',sans-serif;cursor:pointer;text-decoration:underline}
 .htile small{color:var(--mute);font-weight:400;margin-top:-6px}
 .htile:hover:not(:disabled){transform:translateY(-2px);border-color:var(--gold)}
 .htile:disabled{opacity:.55;cursor:default}
@@ -97,7 +109,7 @@ input[type=text]{background:#1b1020;border:1px solid var(--line);color:var(--ink
           <button class="htile" id="mCards"><img src="img/c/back.webp" alt="">Voir les cartes</button>
           <button class="htile" id="mAid"><img src="img/b/aid1.webp" alt="">Aide de jeu</button>
           <button class="htile" id="mRules"><img src="img/c/law_INV13.webp" alt="">Les lois</button>
-          <button class="htile" disabled><img src="img/b/playerboard.webp" alt="">Tutoriel<small>bientôt</small></button>
+          <button class="htile" id="mTuto"><img src="img/b/playerboard.webp" alt="">Tutoriel<small>apprendre en jouant</small></button>
         </div>
       </div>
       <div class="mcard ai">
@@ -363,7 +375,7 @@ main{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-item
 .ktc.empty{display:flex;align-items:center;justify-content:center;background:#1a1119;box-shadow:inset 0 0 0 1px rgba(216,178,94,.35)}
 .ktc.empty img{height:88%;width:auto;border-radius:4px;opacity:.9}
 .kvn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:19px}
-.kvn svg{height:30px;width:auto}
+.kvn img{height:32px;width:auto;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 .chip img.tli{height:30px;border-radius:3px}
 .ktc.pick,.pz.k.pick{cursor:pointer!important;outline:3px solid var(--gold2);outline-offset:1px;animation:glow2 1.4s infinite}
 .ivc{width:96px;aspect-ratio:480/250;border-radius:6px;background-size:100% auto;background-position:50% 0;background-repeat:no-repeat;box-shadow:0 2px 6px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.6)}
