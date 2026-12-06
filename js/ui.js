@@ -77,6 +77,12 @@ function setPrompt(h) {
   const sb = el.querySelector('#oStage'); if (sb) sb.onclick = () => { const hid = stage.style.visibility !== 'hidden'; stage.style.visibility = hid ? 'hidden' : 'visible'; sb.textContent = hid ? 'Revoir la carte' : 'Voir les majorités'; };
   const w = el.querySelector(':scope>.who'), t = el.querySelector(':scope>.t');
   if (w || t) { const d = document.createElement('div'); d.className = 'inner'; el.insertBefore(d, el.firstChild); if (w) d.appendChild(w); if (t) d.appendChild(t); }
+  if (G && G.phase === 'actions') {
+    const inner = el.querySelector(':scope>.inner') || el.insertBefore(Object.assign(document.createElement('div'), { className: 'inner' }), el.firstChild);
+    const e = document.createElement('div'); e.className = 'emleft'; e.title = 'Émissaires restants des adversaires';
+    e.innerHTML = G.players.filter(q => q.i !== ME).map(q => `<span class="eo${q.passed ? ' ps' : ''}" title="${esc(q.name)}${q.passed ? ' a passé' : ''}"><img src="${mimg('em1', q.color)}" alt="">${q.em}${q.passed ? ' <small>passé</small>' : ''}</span>`).join('');
+    inner.appendChild(e);
+  }
 }
 new ResizeObserver(() => document.documentElement.style.setProperty('--ph', $('#prompt').offsetHeight + 'px')).observe($('#prompt'));
 function resolve(v) { spySrc = null; const p = pending; pending = null; clearLegal(); setPrompt(`<div class="who" style="color:${p.p.color}">${esc(p.p.name)}</div><div class="t">…</div><div class="ticker" id="tick"></div>`); renderTicker(); p.res(v); render(); }
@@ -197,10 +203,11 @@ function pickSet() {
 function renderAssets(me) {
   const ps = pickSet();
   const cls = (k, v) => ps.k && (ps.k === k || (k === 'tile' && ps.k === 'turnTile')) && ps.vals.has(v) ? 'pick' : '';
-  $('#majA').innerHTML = `<h4>Majorités</h4><div class="agrid g2">${G.maj2.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" data-maj="${m}" data-mr="2" alt="">M2</figure>`).join('')}${G.maj3.map(m => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" data-maj="${m}" data-mr="3" alt="">M3</figure>`).join('')}<figure><img src="img/c/PERM.webp" data-zoom="img/c/PERM.webp" data-maj="PERM" data-mr="3" alt="Tuile permanente">Permanente</figure></div>`;
+  const mfig = (m, r) => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" data-maj="${m}" data-mr="${r}" alt=""></figure>`;
+  $('#majA').innerHTML = `<h4>Majorités</h4><div class="mbox"><h5>Manche 2</h5><div class="agrid g2">${G.maj2.map(m => mfig(m, 2)).join('')}</div></div><div class="mbox"><h5>Manche 3</h5><div class="agrid g2">${G.maj3.map(m => mfig(m, 3)).join('')}${mfig('PERM', 3)}</div></div>`;
   $('#tilesA').innerHTML = `<h4>Tuiles Révolte <small>${G.tiles.length}</small></h4><div class="agrid g3">${G.tiles.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-tile="${id}" class="${cls('tile', id)}${E.tileAccess(me, id) ? '' : ' off'}" alt="">`).join('')}</div>`;
   const deckPick = ps.k === 'river' && pending.q.o.some(o => o.v[0] === '_');
-  $('#riverA').innerHTML = `<h4>Rivière <small>défausse ${G.discard.length}</small></h4><div class="rgrid"><div class="deckc"><img src="img/c/back.webp" data-deck="1" class="${deckPick ? 'pick' : ''}" alt="Pioche" title="Pioche"></div>${G.river.map((id, i) => `<div class="rc" style="grid-row:${Math.floor(i / 2) + 1};grid-column:${i % 2 + 2}"><img src="img/c/${id}.webp" data-zoom="img/c/${id}.webp" data-river="${id}" class="${cls('river', id)}" alt="${esc(C[id].name)}"></div>`).join('')}</div>`;
+  $('#riverA').innerHTML = `<h4>Rivière <small>défausse ${G.discard.length}</small></h4><div class="rgrid"><div class="deckc">${G.law === 'SCI9' && G.deck.length ? `<img src="img/c/${G.deck[G.deck.length - 1]}.webp" data-zoom="img/c/${G.deck[G.deck.length - 1]}.webp" data-deck="1" class="${deckPick ? 'pick' : ''} open" alt="Pioche" title="Recherche ouverte : la carte du dessus de la pioche est visible">` : `<img src="img/c/back.webp" data-deck="1" class="${deckPick ? 'pick' : ''}" alt="Pioche" title="Pioche">`}</div>${G.river.map((id, i) => `<div class="rc" style="grid-row:${Math.floor(i / 2) + 1};grid-column:${i % 2 + 2}"><img src="img/c/${id}.webp" data-zoom="img/c/${id}.webp" data-river="${id}" class="${cls('river', id)}" alt="${esc(C[id].name)}"></div>`).join('')}</div>`;
   $('#kA').innerHTML = `<h4>Contrats <small>pioche ${G.kpile[G.round].length}</small></h4><div class="agrid g3">${G.kpub.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-k="${id}" class="${cls('contract', id)}" title="${esc(CONTRACT_TXT[id])}" alt="">`).join('')}</div>`;
 }
 document.addEventListener('click', ev => {
@@ -476,6 +483,30 @@ io.onContract = async (p, id) => {
   await c.animate([{ transform: 'none' }, { transform: `translate(${(a.width) * -.1}px,-30px) scale(1.25)`, offset: .25 }, { transform: `translate(${b.left + 20 - a.left}px,${b.top + 10 - a.top}px) scale(${96 / a.width})` }], { duration: 900 * spd(), easing: 'ease-in-out' }).finished;
   c.remove();
 };
+// validation d'un contrat : il quitte la zone du joueur, s'affiche au centre, puis repart vers les contrats validés
+const kvEl = document.createElement('img'); kvEl.className = 'flycard kvst'; kvEl.alt = ''; kvEl.style.display = 'none'; document.body.appendChild(kvEl);
+function kvSrc(p, slot) {
+  return document.querySelector(`#tabs .tb[data-p="${p.i}"] [data-kv="${slot}"] img`) || document.querySelector(`#side .pl[data-p="${p.i}"]`);
+}
+io.onKVal = async (p, id, slot) => {
+  if (FAST()) return;
+  const src = kvSrc(p, slot), w = Math.min(230, innerWidth * 0.3), h = w * 200 / 162;
+  const tx = innerWidth / 2 - w / 2, ty = Math.max(70, innerHeight / 2 - h / 2);
+  kvEl.src = `img/t/${id}.webp`; Object.assign(kvEl.style, { display: 'block', position: 'fixed', left: tx + 'px', top: ty + 'px', width: w + 'px' });
+  if (src && !RM()) {
+    const a = src.getBoundingClientRect(); src.style.visibility = 'hidden';
+    await kvEl.animate([{ transform: `translate(${a.left - tx}px,${a.top - ty}px) scale(${a.width / w})` }, { transform: 'translate(0,0) scale(1.08)', offset: .8 }, { transform: 'none' }], { duration: 750 * spd(), easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
+  }
+  floatText(innerWidth / 2, ty - 6, 'Contrat validé !', '#ffe08a');
+  await sleep(350 * spd());
+};
+io.onKValEnd = async (p) => {
+  if (FAST()) { kvEl.style.display = 'none'; return; }
+  render(); await sleep(250 * spd());
+  const dst = document.querySelector(`#tabs .tb[data-p="${p.i}"]`) || document.querySelector(`#side .pl[data-p="${p.i}"]`);
+  if (dst && !RM()) { const r = kvEl.getBoundingClientRect(), d = dst.getBoundingClientRect(); await kvEl.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left + d.width / 2 - r.left - r.width / 2}px,${d.top + 30 - r.top - r.height / 2}px) scale(.15)`, opacity: 0 }], { duration: 550 * spd(), easing: 'ease-in' }).finished; }
+  kvEl.style.display = 'none';
+};
 // paiement : l'or (puis l'éther et les robots) part un par un de la réserve du joueur vers la carte
 function flyTo(html, from, to, size) {
   const d = document.createElement('div'); d.className = 'flyi'; d.innerHTML = html; d.style.left = from[0] + scrollX + 'px'; d.style.top = from[1] + scrollY + 'px'; d.style.width = (size || 36) + 'px';
@@ -485,7 +516,7 @@ function flyTo(html, from, to, size) {
 }
 io.onPay = async (p, pl) => {
   if (FAST() || RM()) return;
-  const r = stageRect(), to = [r.x + r.w / 2, r.y + r.w * 0.7];
+  const bb = $('#board').getBoundingClientRect(), to = [bb.left + bb.width / 2, bb.top + Math.min(bb.height, innerHeight - bb.top) / 2];
   const items = [];
   for (let i = 0; i < Math.min(pl.g, 12); i++) items.push(['gold', IC.gold]);
   for (let i = 0; i < Math.min(pl.e, 6); i++) items.push(['ether', IC.ether]);
@@ -501,8 +532,8 @@ io.onMaj = async (m) => {
   if (FAST()) return;
   render();
   const el = document.querySelector(`#majA img[data-maj="${m}"]`);
-  if (el && !RM()) el.animate([{ transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(255,210,74,0)' }, { transform: 'scale(1.25)', boxShadow: '0 0 0 4px #ffd24a, 0 0 24px 8px rgba(255,210,74,.8)', offset: .4 }, { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(255,210,74,0)' }], { duration: 1400 * spd() });
-  await sleep(900 * spd());
+  if (el && !RM()) el.animate([{ transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(255,210,74,0)' }, { transform: 'scale(1.25)', boxShadow: '0 0 0 4px #ffd24a, 0 0 24px 8px rgba(255,210,74,.8)', offset: .4 }, { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(255,210,74,0)' }], { duration: 800 * spd() });
+  await sleep(380 * spd());
 };
 io.onFlip = async (p, id) => {
   if (FAST() || RM()) return;
@@ -537,6 +568,7 @@ function fxOrigin(anim) {
   if (anim.zone === 'maj') { const el = document.querySelector(`#majA img[data-maj="${anim.m}"]`); if (el) { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; } }
   if (anim.zone === 'dom') { const pts = DOM_POLY[anim.f], b = $('#board').getBoundingClientRect(); return [b.left + pts.reduce((a, q) => a + q[0], 0) / pts.length / 1200 * b.width, b.top + pts.reduce((a, q) => a + q[1], 0) / pts.length / 1200 * b.height]; }
   if (anim.zone === 'reg') { const [x0, y0, x1, y1] = regBox(anim.r), b = $('#board').getBoundingClientRect(); return [b.left + (x0 + x1) / 2400 * b.width, b.top + (y0 + y1) / 2400 * b.height]; }
+  if (anim.zone === 'kv') { const r = kvEl.getBoundingClientRect(); if (r.width) return [r.left + r.width / 2, r.top + r.height * 0.62]; }
   if (anim.zone === 'space') { const sp = E.spaces()[anim.space]; if (sp && sp.bb) return boardPt(sp.bb[0] + sp.bb[2] / 2, sp.bb[1] + sp.bb[3] / 2); }
   const r = stage.querySelector('img').getBoundingClientRect(), c = C[anim.card];
   let fx, fy;
@@ -557,13 +589,13 @@ function fxTarget(type, p, d) {
   if (type === 'contract') return el('#kA');
   return null;
 }
-function flyIcon(html, from, toEl, size) {
+function flyIcon(html, from, toEl, size, dur) {
   if (!toEl) return;
   const t = toEl.getBoundingClientRect();
   const d = document.createElement('div'); d.className = 'flyi'; d.innerHTML = html; d.style.left = from[0] + scrollX + 'px'; d.style.top = from[1] + scrollY + 'px'; d.style.width = (size || 40) + 'px';
   document.body.appendChild(d);
   const dx = t.left + t.width / 2 - from[0], dy = t.top + t.height / 2 - from[1];
-  d.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.5)', opacity: 1, offset: .2 }, { transform: `translate(calc(-50% + ${dx * .5}px), calc(-50% + ${dy * .5 - 60}px)) scale(1.2)`, offset: .6 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.7)`, opacity: 1 }], { duration: 850 * spd(), easing: 'ease-in-out' }).finished.then(() => {
+  d.animate([{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.5)', opacity: 1, offset: .2 }, { transform: `translate(calc(-50% + ${dx * .5}px), calc(-50% + ${dy * .5 - 60}px)) scale(1.2)`, offset: .6 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.7)`, opacity: 1 }], { duration: (dur || 850) * spd(), easing: 'ease-in-out' }).finished.then(() => {
     d.remove(); toEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.45)', filter: 'drop-shadow(0 0 8px #ffd24a)' }, { transform: 'scale(1)' }], { duration: 500 });
   });
 }
@@ -573,6 +605,12 @@ io.onFx = async (type, p, d, anim) => {
   render();
   if (RM()) return;
   const o = fxOrigin(anim); anim.i++;
+  if (anim.zone === 'maj' && type === 'res' && d.r === 'vp') { // majorités : les PV partent vite, l'un après l'autre (tchak tchak tchak)
+    const tgt = document.querySelector(`#side .pl[data-p="${p.i}"] .vpb`) || document.querySelector(`[data-mk="vp:${p.i}"]`);
+    flyIcon(IC.vp, o, tgt, 36, 480);
+    await sleep(170 * spd());
+    return;
+  }
   const halo = document.createElement('div'); halo.className = 'halo'; halo.style.left = o[0] + scrollX + 'px'; halo.style.top = o[1] + scrollY + 'px'; document.body.appendChild(halo); setTimeout(() => halo.remove(), 1200);
   if (type === 'res' && RES_ICON(d.r)) {
     const tgt = d.r === 'vp' ? (anim.zone !== 'maj' && document.querySelector(`[data-mk="vp:${p.i}"]`)) || document.querySelector(`#side .pl[data-p="${p.i}"] .vpb`) : document.querySelector(`#side .pl[data-p="${p.i}"] [data-r="${d.r}"]`);
@@ -685,7 +723,7 @@ function render() {
   }
   // plateaux des joueurs sous la carte
   const order = [me].concat(G.players.filter(q => q !== me && !q.automa));
-  $('#tabs').innerHTML = order.map(q => `<div class="tb" style="--pc:${q.color}"><h3>${esc(q.name)}${q === me ? ' (vous)' : ''}</h3>${tableau(q)}</div>`).join('');
+  $('#tabs').innerHTML = order.map(q => `<div class="tb" data-p="${q.i}" style="--pc:${q.color}"><h3>${esc(q.name)}${q === me ? ' (vous)' : ''}</h3>${tableau(q)}</div>`).join('');
   renderAssets(me);
   if (pending && pending.q.k !== 'turn') { /* garder le prompt */ }
 }
@@ -733,7 +771,9 @@ function tableau(q) {
   q.tiles.forEach((id, i) => { const slot = Math.min(i, 2), y = [50, 268, 488][slot] + (i > 2 ? (i - 2) * 14 : 0); h += `<div class="pz t" style="${P(602 + (i > 2 ? (i - 2) * 8 : 0), y, 168, 200)}"><img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" alt=""></div>`; });
   // espions disponibles
   const avail = Math.max(0, E.spMax(q) - E.spiesOn(q));
-  for (let i = 0; i < avail; i++) h += `<img class="spa" src="${mimg('spy', q.color)}" style="left:${(830 + i * 60) / 11}%;top:${120 / 7.89}%" alt="">`;
+  // emplacements (repère 1100 × 789) : les deux trous en pyramide du plateau joueur (3e et 4e espions par-dessus, légèrement décalés)
+  const SPY_SLOT = [[869, 88.5], [984, 88.5], [877, 82], [992, 82]];
+  for (let i = 0; i < avail; i++) { const s = SPY_SLOT[Math.min(i, 3)]; h += `<img class="spa" src="${mimg('spy', q.color)}" style="left:${s[0] / 11}%;top:${s[1] / 7.89}%;z-index:${2 + i}" alt="">`; }
   // marqueur révolte
   const rp = REV_POS[q.rev] || REV_POS[0];
   h += `<img class="revm" src="${mimg('revolt', q.color)}" style="left:${rp[0] / 11}%;top:${rp[1] / 7.89}%" alt="Révolte ${q.rev}">`;
@@ -848,6 +888,12 @@ io.onLaw = async (id) => {
 
 // ---------- zoom des cartes ----------
 let zoomT = null, zoomEl = null;
+const SECRET_TXT = {
+  S01: ['Chaque fois que vous posez une Invention (celle-ci comprise), vous pouvez acheter une tuile Révolte avec une réduction de 1.', 'Chaque fois que vous posez une Invention, vous pouvez acheter une tuile Révolte avec une réduction de 1, puis vous gagnez 1 révolte.'],
+  S02: ['Quand vous posez (sans le déplacer) votre 2e espion, et seulement le 2e, prenez un contrat.', 'Quand vous posez (sans les déplacer) vos 2e, 3e et 4e espions, prenez un contrat à chaque fois.'],
+  S03: ['Quand vous posez un émissaire, vous pouvez payer 1 or pour déplacer un de vos espions (de n\u2019importe où).', 'Quand vous posez un émissaire, vous pouvez payer 2 or pour poser un espion où vous voulez, ou déplacer gratuitement un de vos espions.'],
+  S04: ['Une fois par tour : défaussez ou dépensez 3 éléments au total (cartes de votre main et/ou robots) pour prendre un contrat.', 'Une fois par tour : même effet pour seulement 2 éléments (cartes de votre main et/ou robots).'],
+};
 document.addEventListener('mouseover', ev => {
   const im = ev.target.closest('[data-zoom]'); const z = $('#zoom');
   if (im === zoomEl) return;
@@ -867,6 +913,15 @@ document.addEventListener('mouseover', ev => {
       z2.src = `img/c/${sm[1]}${sm[2] === 'a' ? 'b' : 'a'}.webp`; z2.style.width = big + 'px'; z2.style.display = 'block';
       let x2 = x + big + 10; if (x2 + big > innerWidth - 8) { x2 = x; z.style.left = (x - big - 10) + 'px'; }
       z2.style.left = x2 + 'px'; z2.style.top = y + 'px';
+    }
+    if (sm && SECRET_TXT[sm[1]]) { // descriptif écrit du pouvoir permanent
+      const zi = $('#zinfo'), st = SECRET_TXT[sm[1]];
+      zi.innerHTML = `<h4>${esc(C[sm[1]].name)} — pouvoir permanent</h4><p class="case"><b>Niveau 1</b> (face A) : ${esc(st[0])}</p><p class="case"><b>Niveau 2</b> (face B, influence Scientistes à 8) : ${esc(st[1])}</p>`;
+      const l = Math.min(parseFloat(z.style.left), parseFloat(z2.style.left)), wd = big * 2 + 10;
+      zi.style.width = wd + 'px'; zi.style.left = l + 'px'; zi.style.display = 'block';
+      let top = parseFloat(z.style.top) + z.getBoundingClientRect().height + 8; if (!z.getBoundingClientRect().height) top = parseFloat(z.style.top) + big * 1.4 + 8;
+      if (top + zi.offsetHeight > innerHeight - 8) top = Math.max(8, parseFloat(z.style.top) - zi.offsetHeight - 8);
+      zi.style.top = top + 'px';
     }
     if (im.dataset.maj) majInfo(im.dataset.maj, +im.dataset.mr, x, big, z);
   }, im.closest('#prompt') ? 500 : 750);

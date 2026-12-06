@@ -287,7 +287,7 @@ const MAJ = {
   M6: { txt: "Le plus d'influence Orfèvres (manche II)", t2: [5, 99], only2: 1 }, M7: { txt: "Le plus d'influence Scientistes (manche II)", t2: [5, 99], only2: 1 },
   M8: { txt: "Le plus d'influence Invisibles (manche II)", t2: [5, 99], only2: 1 }, M9: { txt: "Le plus d'influence Insurgés (manche II)", t2: [5, 99], only2: 1 },
   M10: { txt: 'Le plus de badges Orfèvres + Insurgés', t2: [4, 6] }, M11: { txt: 'Le plus de badges Scientistes + Invisibles', t2: [4, 6] },
-  M12: { txt: 'Le plus haut revenu', t2: [15, 25] }, M13: { txt: 'La plus haute influence minimale', t2: [2, 4] },
+  M12: { txt: 'Le plus avancé sur la piste de revenus', t2: [15, 25] }, M13: { txt: 'La plus haute influence minimale', t2: [2, 4] },
   M14: { txt: 'Le plus de cartes d’une même faction', t2: [4, 6] },
 };
 

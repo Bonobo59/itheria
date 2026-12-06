@@ -224,7 +224,8 @@ class Engine {
   async drawRiver(p) {
     const G = this.G;
     const opts = G.river.map(id => ({ l: C[id].name, v: id, img: 'img/c/' + id + '.webp' }));
-    opts.push({ l: 'Pioche (face cachée)', v: '_deck', img: 'img/c/back.webp' });
+    const top = this.law('SCI9') && G.deck.length ? G.deck[G.deck.length - 1] : null;
+    opts.push(top ? { l: 'Pioche : ' + C[top].name + ' (visible)', v: '_deck', img: 'img/c/' + top + '.webp' } : { l: 'Pioche (face cachée)', v: '_deck', img: 'img/c/back.webp' });
     const v = await this.choose(p, { k: 'river', t: 'Piochez une carte (rivière ou pioche)', o: opts });
     if (v === '_deck') this.drawDeck(p);
     else { G.river.splice(G.river.indexOf(v), 1); p.hand.push(v); }
@@ -610,11 +611,16 @@ class Engine {
   async validateContract(p, slot, free) {
     const id = p.ktr[slot]; const k = K[id];
     if (!free && k.r === 3) for (const q of k.q) await this.payContract(p, q);
+    const vis = !this.sim && this.io && this.io.onKVal && !p.automa;
+    if (vis) await this.io.onKVal(p, id, slot); // le contrat part de la zone joueur vers le centre de l'écran
     p.ktr[slot] = null; p.kval.push(id);
     this.log(`${p.name} valide un contrat (${CONTRACT_TXT[id]}).`, p);
-    await this.applyEff(p, k.g);
+    const prevAnim = this.anim; if (vis) this.anim = { zone: 'kv', i: 0, p: p.i };
+    await this.applyEff(p, k.g); // les gains partent du contrat vers la zone du joueur
     if (this.hasPower(p, 'autoclone')) p.robot++;
     if (this.hasPower(p, 'megadonnees')) p.gold++;
+    this.anim = prevAnim;
+    if (vis && this.io.onKValEnd) await this.io.onKValEnd(p, id);
   }
   async validateFree(p, slackOnly) {
     const opts = [];
@@ -704,7 +710,7 @@ class Engine {
     const G = this.G, sp = this.spaces()[mv.k];
     p.robot -= mv.robots || 0;
     p.em -= sp.n;
-    if (sp.gold) p.gold -= sp.gold;
+    if (sp.gold) { if (!this.sim && this.io && this.io.onPay && !p.automa) await this.io.onPay(p, { g: sp.gold, e: 0, robots: 0 }); p.gold -= sp.gold; }
     if (!G.occ[mv.k]) G.occ[mv.k] = [];
     G.occ[mv.k].push({ p: p.i, n: sp.n, side: mv.side });
     const f = mv.side;
@@ -985,7 +991,7 @@ class Engine {
       case 'M6': return q.inf.ORF; case 'M7': return q.inf.SCI; case 'M8': return q.inf.INV; case 'M9': return q.inf.INS;
       case 'M10': return this.badgeCount(q, 'ORF') + this.badgeCount(q, 'INS') + (this.hasJoker(q) ? 1 : 0);
       case 'M11': return this.badgeCount(q, 'SCI') + this.badgeCount(q, 'INV') + (this.hasJoker(q) ? 1 : 0);
-      case 'M12': return this.incomeVal(q);
+      case 'M12': return q.inc;
       case 'M13': return Math.min(...FACS.map(f => q.inf[f]));
       case 'M14': return Math.max(...FACS.map(f => this.facCards(q, f)));
       case 'PERM': { const s = this.permSide(); const t = q.tiles.length, k = q.kval.length; return s === 'L' ? t : s === 'R' ? k : t + k; }
