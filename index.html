@@ -69,7 +69,7 @@ h1,h2,h3,.sc{font-family:'Marcellus SC',Georgia,serif;font-weight:400;letter-spa
 .htile small{color:var(--mute);font-weight:400;margin-top:-6px}
 .htile:hover:not(:disabled){transform:translateY(-2px);border-color:var(--gold)}
 .htile:disabled{opacity:.55;cursor:default}
-@media(max-width:800px){.hgrid{grid-template-columns:1fr}}
+@media(max-width:800px){.hgrid{grid-template-columns:1fr;display:flex;flex-direction:column;gap:14px}.hgrid .hcol{display:contents}.hgrid .mcard.online{order:1}.hgrid .mcard.ai{order:2}.hgrid .htiles{order:3}}
 .catf{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
 .catf button{border:1px solid var(--line);background:var(--panel);color:inherit;border-radius:16px;padding:5px 12px;cursor:pointer}
 .catf button.on{background:var(--gold);color:#2a1606;border-color:var(--gold);font-weight:700}
@@ -554,14 +554,14 @@ body.mob #board{width:min(calc(100vw - var(--tbw) - var(--pw) - 16px),calc(100dv
 </div>
 <img id="zoom" alt=""><img id="zoom2" alt=""><div id="zinfo"></div>
 <div class="tip" id="tip" hidden></div>
-<script src="js/data.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/ai.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/data.js?v=10"></script>
+<script src="js/engine.js?v=10"></script>
+<script src="js/ai.js?v=10"></script>
+<script src="js/ui.js?v=10"></script>
 <script src="js/firebase-app-compat.js"></script>
 <script src="js/firebase-auth-compat.js"></script>
 <script src="js/firebase-database-compat.js"></script>
-<script src="js/net.js"></script>
+<script src="js/net.js?v=10"></script>
 <script>try{ if('serviceWorker' in navigator && location.protocol==='https:' && window.self===window.top && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}</script>
 </body>
 </html>

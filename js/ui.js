@@ -21,6 +21,7 @@ function initMenu() {
   $('#mCards').onclick = catalog;
   $('#mRules').onclick = () => modal(`<h2>Les lois</h2><p class="note">Chaque faction a 4 lois. À la fin des manches I et II, la faction qui domine l'Assemblée fait voter une de ses lois, active pendant la manche suivante.</p><div class="lawgrid">${FACS.map(f => Object.keys(LAWS).filter(k => LAWS[k].fac === f).map(k => `<div class="lawc2"><img src="img/c/law_${k}.webp" data-zoom="img/c/law_${k}.webp" alt=""><div>${facLogo(f)}<b>${esc(LAWS[k].name)}</b><br><span class="note">${esc(LAWS[k].txt)}</span></div></div>`).join('')).join('')}</div>`);
 }
+try { initMenu(); } catch (e) { console.error(e); } // le menu d'abord : une erreur plus loin ne doit pas le bloquer
 // catalogue des cartes, filtrable
 function catalog() {
   let f = 'all';
@@ -1295,5 +1296,4 @@ document.addEventListener('dragstart', ev => { if (MOB() && ev.target.tagName ==
 MQ.addEventListener ? MQ.addEventListener('change', mobApply) : MQ.addListener(mobApply);
 mobApply();
 window.ITH = { io, get E() { return E; }, get G() { return G; }, get ME() { return ME; }, setPrompt, render, renderTicker, startNet, abortPending, get SPEED() { return SPEED; } };
-initMenu();
 }
