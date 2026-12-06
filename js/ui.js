@@ -75,6 +75,7 @@ function setPrompt(h) {
   el.innerHTML = h;
   const u = el.querySelector('#oUndo'); if (u) u.onclick = () => { if (window.NETG) window.NETAPI.undo(); else resolve({ __undo: 1 }); };
   const sb = el.querySelector('#oStage'); if (sb) sb.onclick = () => { const hid = stage.style.visibility !== 'hidden'; stage.style.visibility = hid ? 'hidden' : 'visible'; sb.textContent = hid ? 'Revoir la carte' : 'Voir les majorités'; };
+  requestAnimationFrame(fitStage);
   const w = el.querySelector(':scope>.who'), t = el.querySelector(':scope>.t');
   if (w || t) { const d = document.createElement('div'); d.className = 'inner'; el.insertBefore(d, el.firstChild); if (w) d.appendChild(w); if (t) d.appendChild(t); }
   if (G && G.phase === 'actions') {
@@ -110,8 +111,16 @@ function showPrompt() {
     $('#oNone').onclick = () => resolve(null); render(); return;
   }
   if (q.k === 'seat') return showSeat(p, q);
+  if (q.k === 'pick' && q.sp && E.spaces()[q.sp]) { // choix sur une case double : un bouton = l'icône recadrée du plateau
+    const sp = E.spaces()[q.sp], [x, y, w, hh] = sp.bb, img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + '.webp';
+    const W = 74, sz = hh * 0.9, cxs = q.n === 2 ? [0.55, 0.86] : q.o.map((o, i) => 0.45 + (i + 0.5) * 0.5 / q.o.length);
+    const crop = i => { const cx = x + w * cxs[i], cy = y + hh / 2, k = W / sz; return `width:${W}px;height:${W}px;background-image:url(${img});background-size:${S * k}px ${S * k}px;background-position:${-(cx - sz / 2 - OFF()[0]) * k}px ${-(cy - sz / 2 - OFF()[1]) * k}px`; };
+    setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)}</div><div class="opts">${q.o.map((o, i) => `<button class="opt cropb" data-i="${i}" title="${esc(o.l)}"><span class="crp" style="${crop(i)}"></span><small>${esc(o.l)}</small></button>`).join('')}</div>`);
+    $('#prompt').querySelectorAll('.opt[data-i]').forEach(b => b.onclick = () => resolve(q.o[+b.dataset.i].v));
+    return;
+  }
   if (q.k === 'slot') return showSlot(p, q);
-  if (q.k === 'river') return showAssetPick(p, q, 'une carte de la rivière ou la pioche');
+  if (q.k === 'river') return showAssetPick(p, q, q.refresh ? 'une carte de la rivière ou la pioche (elle sera renouvelée après), ou « Remplacer ? » à gauche de la rivière' : 'une carte de la rivière ou la pioche');
   if (q.k === 'tile') return showAssetPick(p, q, 'une tuile Révolte');
   if (q.k === 'contract' && q.o.every(o => G.kpub.includes(o.v))) return showAssetPick(p, q, 'un contrat');
   if (q.k === 'payW') return showPay(p, q);
@@ -186,12 +195,40 @@ function showSlot(p, q) {
   $('#prompt').querySelectorAll('.opt[data-i]').forEach(b => b.onclick = () => resolve(q.o[+b.dataset.i].v));
 }
 function showSeat(p, q) {
-  setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)} Cliquez une zone de l'Assemblée en surbrillance.</div><div class="opts">${q.o.map(optHtml).join('')}</div>`);
-  $('#prompt').querySelectorAll('.opt[data-i]').forEach(b => b.onclick = () => resolve(q.o[+b.dataset.i].v));
+  setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)} Cliquez une zone de l'Assemblée en surbrillance.</div>`);
   renderBoard();
 }
 
 // ---------- éléments autour du plateau ----------
+let prevRiv = null, prevKp = null;
+function appearNew() {
+  if (!G || FAST() || RM()) { prevRiv = G && G.river.slice(); prevKp = G && G.kpub.slice(); return; }
+  const anim = (sel, prev, cur, back) => {
+    if (!prev) return;
+    let n = 0;
+    for (const id of cur) if (!prev.includes(id)) {
+      const el = document.querySelector(sel(id)); if (!el) continue;
+      el.animate([{ transform: 'rotateY(90deg) scale(.6)', opacity: 0 }, { transform: 'rotateY(0) scale(1.08)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: n * 130, easing: 'ease-out', fill: 'backwards' });
+      n++;
+    }
+  };
+  anim(id => `#riverA img[data-river="${id}"]`, prevRiv, G.river);
+  anim(id => `#kA img[data-k="${id}"]`, prevKp, G.kpub);
+  prevRiv = G.river.slice(); prevKp = G.kpub.slice();
+}
+// défausse de la rivière : les cartes partent une à une vers la défausse
+io.onRiverDiscard = async (ids) => {
+  if (FAST() || RM() || !ids.length) return;
+  const tgt = document.querySelector('#riverA h4 small') || $('#riverA'), t = tgt.getBoundingClientRect();
+  const fl = ids.map((id, i) => new Promise(res => setTimeout(() => {
+    const el = document.querySelector(`#riverA img[data-river="${id}"]`); if (!el) return res();
+    const a = el.getBoundingClientRect(), c = document.createElement('img'); c.className = 'flycard'; c.src = el.src;
+    Object.assign(c.style, { left: a.left + scrollX + 'px', top: a.top + scrollY + 'px', width: a.width + 'px' }); document.body.appendChild(c); el.style.visibility = 'hidden';
+    c.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${t.left - a.left - a.width * .3}px,${t.top - a.top - a.height * .3}px) rotate(${12 - i * 8}deg) scale(.35)`, opacity: .2 }], { duration: 380, easing: 'ease-in' }).finished.then(() => { c.remove(); res(); });
+  }, i * 110)));
+  await Promise.all(fl);
+  prevRiv = []; // les nouvelles cartes apparaîtront une à une
+};
 function pickSet() {
   if (!pending) return { k: null, vals: new Set() };
   const q = pending.q;
@@ -207,7 +244,9 @@ function renderAssets(me) {
   $('#majA').innerHTML = `<h4>Majorités</h4><div class="mbox"><h5>Manche 2</h5><div class="agrid g2">${G.maj2.map(m => mfig(m, 2)).join('')}</div></div><div class="mbox"><h5>Manche 3</h5><div class="agrid g2">${G.maj3.map(m => mfig(m, 3)).join('')}${mfig('PERM', 3)}</div></div>`;
   $('#tilesA').innerHTML = `<h4>Tuiles Révolte <small>${G.tiles.length}</small></h4><div class="agrid g3">${G.tiles.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-tile="${id}" class="${cls('tile', id)}${E.tileAccess(me, id) ? '' : ' off'}" alt="">`).join('')}</div>`;
   const deckPick = ps.k === 'river' && pending.q.o.some(o => o.v[0] === '_');
-  $('#riverA').innerHTML = `<h4>Rivière <small>défausse ${G.discard.length}</small></h4><div class="rgrid"><div class="deckc">${G.law === 'SCI9' && G.deck.length ? `<img src="img/c/${G.deck[G.deck.length - 1]}.webp" data-zoom="img/c/${G.deck[G.deck.length - 1]}.webp" data-deck="1" class="${deckPick ? 'pick' : ''} open" alt="Pioche" title="Recherche ouverte : la carte du dessus de la pioche est visible">` : `<img src="img/c/back.webp" data-deck="1" class="${deckPick ? 'pick' : ''}" alt="Pioche" title="Pioche">`}</div>${G.river.map((id, i) => `<div class="rc" style="grid-row:${Math.floor(i / 2) + 1};grid-column:${i % 2 + 2}"><img src="img/c/${id}.webp" data-zoom="img/c/${id}.webp" data-river="${id}" class="${cls('river', id)}" alt="${esc(C[id].name)}"></div>`).join('')}</div>`;
+  const rfOpt = pending && pending.q.k === 'river' && pending.q.refresh && pending.p.i === ME;
+  $('#riverA').innerHTML = `<h4>Rivière <small>défausse ${G.discard.length}</small></h4><div class="rgrid">${rfOpt ? '<button class="rfb" id="rfB" title="Remplacer les 4 cartes de la rivière, puis choisir parmi les nouvelles"><img src="img/i/refresh.webp" alt=""><span>Remplacer ?</span></button>' : ''}<div class="deckc">${G.law === 'SCI9' && G.deck.length ? `<img src="img/c/${G.deck[G.deck.length - 1]}.webp" data-zoom="img/c/${G.deck[G.deck.length - 1]}.webp" data-deck="1" class="${deckPick ? 'pick' : ''} open" alt="Pioche" title="Recherche ouverte : la carte du dessus de la pioche est visible">` : `<img src="img/c/back.webp" data-deck="1" class="${deckPick ? 'pick' : ''}" alt="Pioche" title="Pioche">`}</div>${G.river.map((id, i) => `<div class="rc" style="grid-row:${Math.floor(i / 2) + 1};grid-column:${i % 2 + 2}"><img src="img/c/${id}.webp" data-zoom="img/c/${id}.webp" data-river="${id}" class="${cls('river', id)}" alt="${esc(C[id].name)}"></div>`).join('')}</div>`;
+  if (rfOpt) $('#rfB').onclick = () => resolve('_refresh');
   $('#kA').innerHTML = `<h4>Contrats <small>pioche ${G.kpile[G.round].length}</small></h4><div class="agrid g3">${G.kpub.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-k="${id}" class="${cls('contract', id)}" title="${esc(CONTRACT_TXT[id])}" alt="">`).join('')}</div>`;
 }
 document.addEventListener('click', ev => {
@@ -379,7 +418,7 @@ function renderBoard() {
     const regs = [...new Set(pending.q.o.map(o => o.v.r))];
     for (const r of regs) {
       const sl = G.asm[r]; const xs = sl.map(s => s.x), ys = sl.map(s => s.y);
-      const x0 = Math.min(...xs) - 30, x1 = Math.max(...xs) + 30, y0 = Math.min(...ys) - 30, y1 = Math.max(...ys) + 30;
+      const x0 = Math.min(...xs) - 30, x1 = Math.max(...xs) + 30, y0 = Math.min(...ys) - (r === 'ORF' ? 95 : 110), y1 = Math.max(...ys) + 30; // vers le haut : le logo de faction reste dans la zone
       h += `<div class="reg" data-r="${r}" style="left:${px(x0)};top:${py(y0)};width:${(x1 - x0) / S * 100}%;height:${(y1 - y0) / S * 100}%"></div>`;
     }
   }
@@ -403,6 +442,7 @@ function renderBoard() {
     } else b.appendChild(n);
   });
   old.forEach(e => e.remove());
+  const zh = b.querySelector(':scope>.zhl'); if (zh && b.firstChild !== zh) b.insertBefore(zh, b.firstChild); // surbrillance toujours sous les pions
   animateNew(b);
   animateMarkers(b, prevMk);
   animateDom(b);
@@ -439,6 +479,15 @@ function stageRect() {
   const y0 = Math.max(top, m.top), h = Math.max(120, Math.min(m.bottom, innerHeight - 4) - y0);
   const w = Math.min(m.width, h / 1.4);
   return { x: m.left + (m.width - w) / 2, y: y0, w };
+}
+// la carte jouée ne doit jamais passer sous le bandeau flottant : on la descend (et on la réduit si besoin)
+function fitStage() {
+  if (stage.style.display !== 'block') return;
+  const tb = $('#top').getBoundingClientRect().bottom + 6, maxH = innerHeight - tb - 6;
+  let w = stage.offsetWidth, h = stage.offsetHeight, left = stage.offsetLeft;
+  if (!w || !h) return;
+  if (h > maxH && maxH > 120) { const w2 = maxH * w / h; left += (w - w2) / 2; w = w2; stage.style.width = w + 'px'; stage.style.left = left + 'px'; }
+  if (stage.offsetTop - scrollY < tb) stage.style.top = (tb + scrollY) + 'px';
 }
 io.onCardStart = async (p, id) => {
   if (FAST()) return;
@@ -507,6 +556,24 @@ io.onKValEnd = async (p) => {
   if (dst && !RM()) { const r = kvEl.getBoundingClientRect(), d = dst.getBoundingClientRect(); await kvEl.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left + d.width / 2 - r.left - r.width / 2}px,${d.top + 30 - r.top - r.height / 2}px) scale(.15)`, opacity: 0 }], { duration: 550 * spd(), easing: 'ease-in' }).finished; }
   kvEl.style.display = 'none';
 };
+// tuile Révolte : elle vole jusqu'à la zone du joueur, puis ses gains en partent
+const tlEl = document.createElement('img'); tlEl.className = 'flycard'; tlEl.alt = ''; tlEl.style.display = 'none'; document.body.appendChild(tlEl);
+io.onTile = async (p, id) => {
+  if (FAST()) return;
+  const src = document.querySelector(`#tilesA img[data-tile="${id}"]`), pl = document.querySelector(`#side .pl[data-p="${p.i}"]`);
+  if (!pl) return;
+  const d = pl.getBoundingClientRect(), w = 78, tx = d.left + d.width / 2 - w / 2, ty = Math.min(innerHeight - w * 1.4 - 8, Math.max(70, d.top + d.height / 2 - w * .7));
+  tlEl.src = `img/t/${id}.webp`; Object.assign(tlEl.style, { display: 'block', position: 'fixed', left: tx + 'px', top: ty + 'px', width: w + 'px' });
+  if (src && !RM()) {
+    const a = src.getBoundingClientRect(); src.style.visibility = 'hidden';
+    await tlEl.animate([{ transform: `translate(${a.left - tx}px,${a.top - ty}px) scale(${a.width / w})` }, { transform: 'translate(0,0) scale(1.15)', offset: .8 }, { transform: 'none' }], { duration: 700 * spd(), easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
+  }
+  await sleep(200 * spd());
+};
+io.onTileEnd = async () => {
+  if (!FAST() && !RM() && tlEl.style.display === 'block') await tlEl.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.5)' }], { duration: 300 }).finished;
+  tlEl.style.display = 'none'; render();
+};
 // paiement : l'or (puis l'éther et les robots) part un par un de la réserve du joueur vers la carte
 function flyTo(html, from, to, size) {
   const d = document.createElement('div'); d.className = 'flyi'; d.innerHTML = html; d.style.left = from[0] + scrollX + 'px'; d.style.top = from[1] + scrollY + 'px'; d.style.width = (size || 36) + 'px';
@@ -568,6 +635,7 @@ function fxOrigin(anim) {
   if (anim.zone === 'maj') { const el = document.querySelector(`#majA img[data-maj="${anim.m}"]`); if (el) { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; } }
   if (anim.zone === 'dom') { const pts = DOM_POLY[anim.f], b = $('#board').getBoundingClientRect(); return [b.left + pts.reduce((a, q) => a + q[0], 0) / pts.length / 1200 * b.width, b.top + pts.reduce((a, q) => a + q[1], 0) / pts.length / 1200 * b.height]; }
   if (anim.zone === 'reg') { const [x0, y0, x1, y1] = regBox(anim.r), b = $('#board').getBoundingClientRect(); return [b.left + (x0 + x1) / 2400 * b.width, b.top + (y0 + y1) / 2400 * b.height]; }
+  if (anim.zone === 'tile') { const r = tlEl.getBoundingClientRect(); if (r.width) return [r.left + r.width / 2, r.top + r.height * 0.55]; }
   if (anim.zone === 'kv') { const r = kvEl.getBoundingClientRect(); if (r.width) return [r.left + r.width / 2, r.top + r.height * 0.62]; }
   if (anim.zone === 'space') { const sp = E.spaces()[anim.space]; if (sp && sp.bb) return boardPt(sp.bb[0] + sp.bb[2] / 2, sp.bb[1] + sp.bb[3] / 2); }
   const r = stage.querySelector('img').getBoundingClientRect(), c = C[anim.card];
@@ -661,7 +729,7 @@ $('#board').addEventListener('click', ev => {
     const opts = pending.q.o.filter(o => o.v.r === rg.dataset.r);
     if (opts.length === 1) return resolve(opts[0].v);
     const q = pending.q, p = pending.p;
-    setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Quel siège dans la région ${esc(E.regionName(rg.dataset.r))} ?</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-j="${i}">${facLogo(o.f)}${labHtml(o.l, true)}</button>`).join('')}<button class="opt none" id="oBack">Retour</button></div>`);
+    setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Quel siège dans la région ${esc(E.regionName(rg.dataset.r))} ?</div><div class="opts">${opts.map((o, i) => `<button class="opt" data-j="${i}">${facLogo(o.f)}Siège ${esc(FAC_NAME[o.f])}</button>`).join('')}<button class="opt none" id="oBack">Retour</button></div>`);
     $('#prompt').querySelectorAll('[data-j]').forEach(b => b.onclick = () => resolve(opts[+b.dataset.j].v));
     $('#oBack').onclick = () => showSeat(p, q);
     return;
@@ -724,7 +792,7 @@ function render() {
   // plateaux des joueurs sous la carte
   const order = [me].concat(G.players.filter(q => q !== me && !q.automa));
   $('#tabs').innerHTML = order.map(q => `<div class="tb" data-p="${q.i}" style="--pc:${q.color}"><h3>${esc(q.name)}${q === me ? ' (vous)' : ''}</h3>${tableau(q)}</div>`).join('');
-  renderAssets(me);
+  renderAssets(me); appearNew();
   if (pending && pending.q.k !== 'turn') { /* garder le prompt */ }
 }
 
@@ -750,8 +818,8 @@ function playerCard(q) {
   return `<div class="pl${cur}" data-p="${q.i}" style="--pc:${q.color}">
   <div class="plh"><img class="av" src="${mimg('em1', q.color)}" alt=""><div class="nm">${esc(q.name)}${q.i === ME ? ' <span style="font-size:14px;color:var(--mute)">(vous)</span>' : ''}<small>${st || '&nbsp;'}</small></div><span class="chip inch" data-r="inc" title="Revenu">${IC.inc}${incomeValue(q.inc)}</span><div class="vpb" data-r="vp" title="Points de victoire">${IC.vp}${q.vp}</div></div>
   <div class="chips"><span class="chip" data-r="gold" title="Or">${IC.gold}${q.gold}</span><span class="chip" data-r="ether" title="Éther">${IC.ether}${q.ether}</span><span class="chip" data-r="robot" title="Robots">${IC.robot}${q.robot}</span><span class="chip" data-r="rev" title="Révolte">${IC.rev}${q.rev}</span></div>
-  <div class="chips"><span class="chip" title="Émissaires restants"><img src="${mimg('em1', q.color)}" alt="">${q.em}</span><span class="chip" title="Espions posés / disponibles"><img src="${mimg('spy', q.color)}" alt="">${E.spiesOn(q)}/${E.spMax(q)}</span><span class="chip" data-r="draw" title="Cartes en main">${IC.card}${q.hand.length}</span></div>
-  <div class="badges">${[['INV', 'SCI', 'ORF', 'INS'], ['arme', 'pers', 'cons', 'gear']].map(grp => `<span class="bgrp">${grp.map(b => { const n = E.badgeCount(q, b); return `<span class="${n ? '' : 'none'}" title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n ? n : ''}</span>`; }).join('')}</span>`).join('')}</div>${q.ktr.some(Boolean) ? `<div class="ktt">Contrats en cours</div><div class="kts">${q.ktr.map((id, ki) => !id ? '' : `<span class="ktc${valPick(q, ki) ? ' pick' : ''}" data-kv="${ki}" data-zoom="img/t/${id}.webp" title="${esc(CONTRACT_TXT[id])}" style="background-image:url(img/t/${id}.webp)"></span>`).join('')}</div>` : ''}${invRow(q)}</div>`;
+  <div class="chips"><span class="chip" title="Émissaires restants"><img src="${mimg('em1', q.color)}" alt="">${q.em}</span><span class="chip" title="Espions disponibles (pas encore posés)"><img src="${mimg('spy', q.color)}" alt="">${Math.max(0, E.spMax(q) - E.spiesOn(q))}</span><span class="chip" data-r="draw" title="Cartes en main">${IC.card}${q.hand.length}</span><span class="chip" data-r="tiles" title="Tuiles Révolte prises"><img class="tli" src="img/i/tilei.webp" alt="">${q.tiles.length}</span></div>
+  <div class="badges">${[['INV', 'SCI', 'ORF', 'INS'], ['arme', 'pers', 'cons', 'gear']].map(grp => `<span class="bgrp">${grp.map(b => { const n = E.badgeCount(q, b); return `<span class="${n ? '' : 'none'}" title="${BADGE_NAME[b]}"><img src="img/i/b_${b}.webp" alt="${BADGE_NAME[b]}">${n ? n : ''}</span>`; }).join('')}</span>`).join('')}</div><div class="ktt">Contrat</div><div class="kts">${q.ktr.slice(0, q.slots).map((id, ki) => !id ? `<span class="ktc empty" title="Emplacement libre : ${esc(E.slotLabel(q, ki))} en posant un contrat"><img src="img/i/${ki === 2 ? 'ks2_' + q.color.slice(1) : 'ks' + ki}.webp" alt=""></span>` : `<span class="ktc${valPick(q, ki) ? ' pick' : ''}" data-kv="${ki}" data-zoom="img/t/${id}.webp" title="${esc(CONTRACT_TXT[id])}" style="background-image:url(img/t/${id}.webp)"></span>`).join('')}<span class="kvn" title="Contrats validés">${IC.ktr}${q.kval.length}</span></div>${invRow(q)}</div>`;
 }
 const REV_POS = [[945, 645], [915, 590], [945, 540], [915, 490], [945, 440], [915, 385], [945, 335]];
 function tableau(q) {

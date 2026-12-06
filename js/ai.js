@@ -207,7 +207,7 @@ const AI = {
     },
     river(e, p, q) {
       let best = '_deck', bv = 1.0;
-      for (const o of q.o) { if (o.v === '_deck' || o.v === '_d') continue; const v = AI.cardValue(e, p, o.v); if (v > bv) { bv = v; best = o.v; } }
+      for (const o of q.o) { if (o.v === '_deck' || o.v === '_d' || o.v === '_refresh') continue; const v = AI.cardValue(e, p, o.v); if (v > bv) { bv = v; best = o.v; } }
       if (!q.o.some(o => o.v === best)) best = q.o[q.o.length - 1].v;
       return best;
     },

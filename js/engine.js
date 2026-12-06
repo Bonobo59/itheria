@@ -138,7 +138,7 @@ class Engine {
       if (t === 'robot') { p.robot += k; return; }
       if (t === 'rev') { p.rev = Math.min(6, p.rev + k); return; }
       if (t === 'draw') { for (let i = 0; i < k; i++) this.drawDeck(p); return; }
-      if (t === 'drawR') { for (let i = 0; i < k; i++) await this.drawRiver(p); return; }
+      if (t === 'drawR') { for (let i = 0; i < k; i++) await this.drawRiver(p, i === 0 && ctx.refreshOpt); return; }
     }
     if (tok.startsWith('inf:')) { const f = tok.slice(4); return this.infAny(p, f); }
     if (tok.startsWith('seat:')) return this.placeSeat(p, tok.slice(5));
@@ -155,14 +155,20 @@ class Engine {
     if ((m = tok.match(/^playDisc(\d)$/))) return this.playFromHand(p, { any: true, disc: +m[1] });
     if (tok.includes('|')) {
       const parts = tok.split('|');
-      const v = await this.choose(p, { k: 'pick', t: 'Choisissez un effet', o: parts.map(x => ({ l: effLabel(x), v: x })) });
+      const sp = this.anim && this.anim.zone === 'space' ? this.anim.space : null; // case du plateau : boutons = icônes recadrées de la case
+      const v = await this.choose(p, { k: 'pick', t: 'Choisissez un effet', o: parts.map((x, i) => ({ l: effLabel(x), v: x, ci: i })), sp, n: parts.length });
       return this.gain(p, v, ctx);
     }
     if (tok.startsWith('sp:')) return SPECIALS[tok.slice(3)](this, p, ctx);
     console.warn('effet inconnu', tok);
   }
   async fx(type, p, d) { if (this.sim || !this.anim || !this.io || !this.io.onFx || p.automa) return; await this.io.onFx(type, p, d || {}, this.anim); }
-  async applyEff(p, s, ctx) { for (const t of parseEff(s)) { if (this.G.over) return; await this.gain(p, t, ctx); } }
+  async applyEff(p, s, ctx) {
+    const toks = parseEff(s), ri = toks.indexOf('refresh'), di = toks.findIndex(t => /^drawR\d$/.test(t));
+    // « renouveler la rivière » suivi d'une pioche : le joueur prend une carte puis la rivière est renouvelée, ou la renouvelle d'abord
+    if (ri >= 0 && di > ri) { toks.splice(ri, 1); ctx = Object.assign({}, ctx, { refreshOpt: 1 }); }
+    for (const t of toks) { if (this.G.over) return; await this.gain(p, t, ctx); }
+  }
 
   async incUp(p, k) {
     for (let i = 0; i < k; i++) {
@@ -221,16 +227,24 @@ class Engine {
   reshuffle() { const G = this.G; if (!G.deck.length && G.discard.length) { G.deck = shuffle(G, G.discard); G.discard = []; this.log('La défausse est mélangée pour former une nouvelle pioche.'); } }
   drawDeck(p) { this.G._drew = 1; this.reshuffle(); const id = this.G.deck.pop(); if (id) p.hand.push(id); return id; }
   refillRiver() { const G = this.G; while (G.river.length < 4) { this.reshuffle(); const id = G.deck.pop(); if (!id) break; G.river.push(id); } }
-  async drawRiver(p) {
+  async drawRiver(p, refreshOpt) {
     const G = this.G;
     const opts = G.river.map(id => ({ l: C[id].name, v: id, img: 'img/c/' + id + '.webp' }));
     const top = this.law('SCI9') && G.deck.length ? G.deck[G.deck.length - 1] : null;
     opts.push(top ? { l: 'Pioche : ' + C[top].name + ' (visible)', v: '_deck', img: 'img/c/' + top + '.webp' } : { l: 'Pioche (face cachée)', v: '_deck', img: 'img/c/back.webp' });
-    const v = await this.choose(p, { k: 'river', t: 'Piochez une carte (rivière ou pioche)', o: opts });
+    if (refreshOpt) opts.push({ l: 'Remplacer la rivière d\u2019abord', v: '_refresh' });
+    const v = await this.choose(p, { k: 'river', t: refreshOpt ? 'Piochez une carte' : 'Piochez une carte (rivière ou pioche)', o: opts, refresh: !!refreshOpt });
+    if (v === '_refresh') { await this.refreshRiver(); return this.drawRiver(p, false); }
     if (v === '_deck') this.drawDeck(p);
     else { G.river.splice(G.river.indexOf(v), 1); p.hand.push(v); }
+    if (refreshOpt) await this.refreshRiver();
   }
-  refreshRiver() { const G = this.G; G.discard.push(...G.river); G.river = []; this.refillRiver(); this.log('La rivière est renouvelée.'); }
+  async refreshRiver() {
+    const G = this.G;
+    if (!this.sim && this.io && this.io.onRiverDiscard) await this.io.onRiverDiscard(G.river.slice());
+    G.discard.push(...G.river); G.river = []; this.refillRiver(); this.log('La rivière est renouvelée.');
+    if (!this.sim && this.io && this.io.refresh) this.io.refresh();
+  }
   async searchBadge(p) {
     const bs = ['arme', 'pers', 'cons', 'gear', 'INV', 'SCI', 'ORF', 'INS'];
     const b = await this.choose(p, { k: 'badge', t: 'Choisissez un badge à chercher', o: bs.map(x => ({ l: BADGE_NAME[x], v: x, img: 'img/i/b_' + x + '.webp' })) });
@@ -384,6 +398,7 @@ class Engine {
     const opts = plans.map(pl => ({ l: 'Booster : ' + (pl.e ? pl.e + ' éther' : '') + (pl.e && pl.r ? ' + ' : '') + (pl.r ? pl.r + ' robots' : ''), v: pl }));
     const v = await this.ask(p, { k: 'boost', t: 'Activer le boost de ' + c.name + ' ?', o: opts, opt: true, none: 'Pas de boost', card: c.id });
     if (!v) return;
+    if (!this.sim && this.io && this.io.onPay && !p.automa) await this.io.onPay(p, { g: 0, e: v.e, robots: v.r });
     p.ether -= v.e; p.robot -= v.r;
     this.G.playedBoosts.push(c.id);
     this.log(`${p.name} active le boost de ${c.name}.`, p);
@@ -665,7 +680,12 @@ class Engine {
     this.log(`${p.name} prend une tuile Révolte (${effLabel(RT[id].eff)}).`, p);
     if (p.tiles.length === 3) p.ether++;
     if (bought && this.hasPower(p, 'pile') && RT[id].cost >= 3) p.ether++;
-    await this.applyEff(p, RT[id].eff);
+    const vis = !this.sim && this.io && this.io.onTile && !p.automa;
+    if (vis) await this.io.onTile(p, id); // la tuile rejoint la zone du joueur…
+    const prevAnim = this.anim; if (vis) this.anim = { zone: 'tile', i: 0, p: p.i };
+    await this.applyEff(p, RT[id].eff); // …puis ses gains en partent
+    this.anim = prevAnim;
+    if (vis && this.io.onTileEnd) await this.io.onTileEnd(p, id);
   }
   async buyTileOptional(p, extra, txt) {
     const ids = this.buyableTiles(p, extra);
@@ -725,10 +745,6 @@ class Engine {
     if (this.hasPower(p, 'psycho')) await SPECIALS._psycho(this, p);
     // effets
     let eff = sp.e;
-    if (!sp.dual && / refresh |^refresh |refresh$/.test(' ' + eff + ' ') && parseEff(eff).length > 1) {
-      const w = await this.ask(p, { k: 'pick', t: 'Renouvellement de la rivière : avant ou après les autres effets de la case ?', o: [{ l: 'Renouveler la rivière d’abord', v: 'before' }, { l: 'Effets de la case d’abord, puis renouveler', v: 'after' }] });
-      if (w === 'after') eff = parseEff(eff).filter(t => t !== 'refresh').concat(['refresh']).join(' ');
-    }
     if (sp.dual) await this.placeSeat(p, f);
     else await this.applyEff(p, eff);
     this.anim = prevAnim;
