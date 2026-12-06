@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ITHERIA — module de jeu</title>
 <link rel="manifest" href="manifest.webmanifest?v=2">
 <link rel="icon" href="favicon-32.png?v=2">
@@ -247,9 +247,83 @@ main{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-item
 .lchat b{color:var(--gold2)}
 #ltoast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);opacity:0;background:#2b1932;border:1px solid var(--gold);border-radius:10px;padding:10px 16px;z-index:200;transition:.3s;pointer-events:none;max-width:90vw}
 #ltoast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ================= interface téléphone (body.mob) ================= */
+#mtabs{display:none}
+#bzoom{display:none}
+body.mob{--hh:44px;--tbh:calc(58px + env(safe-area-inset-bottom,0px));overscroll-behavior-y:contain}
+body.mob header{height:var(--hh);gap:8px;padding:0 8px}
+body.mob header img{height:26px}
+body.mob header .ph{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+body.mob header .law,body.mob header .sp{display:none}
+body.mob header button{font-size:0;padding:4px 9px;min-height:32px}
+body.mob #bAid::before{content:'Aide';font-size:13px}
+body.mob #bLog::before{content:'Journal';font-size:13px}
+body.mob #bMenu::before{content:'Menu';font-size:13px}
+body.mob #prompt{position:fixed;left:0;right:0;bottom:var(--tbh);max-height:42vh;border-bottom:0;border-top:2px solid var(--gold);padding:8px 10px;z-index:92;box-shadow:0 -8px 20px rgba(0,0,0,.5);font-size:14.5px}
+body.mob #prompt .inner{gap:4px 10px}
+body.mob #prompt .inner>.t{flex:1 1 100%;order:3;line-height:1.35}
+body.mob #prompt .inner>.who{font-size:14px}
+body.mob #prompt .opts{margin-top:6px;gap:6px}
+body.mob .emleft{gap:5px}body.mob .emleft .eo{font-size:13px}
+body.mob{touch-action:manipulation}
+body.mob .tbtn{min-height:40px;padding:7px 11px;font-size:14px}
+body.mob .tbtn small{display:none}
+body.mob main{display:flex;flex-direction:column;padding-bottom:calc(var(--ph,90px) + var(--tbh) + 10px)}
+body.mob #side{order:-1;border-left:0;padding:8px 8px 10px;min-height:0}
+body.mob #left{padding-bottom:0}
+body.mob #tabs{padding:6px 8px}
+body.mob #boardWrap{display:block;padding:6px 8px}
+body.mob .strip{flex-direction:column;gap:10px}
+body.mob #board{width:calc(var(--bfit) * var(--bz,1));margin:0 auto}
+body.mob[data-mt="board"] #boardWrap{--bfit:min(calc(100vw - 8px),calc(100dvh - var(--hh) - var(--ph,90px) - var(--tbh) - 12px));height:calc(100dvh - var(--hh) - var(--ph,90px) - var(--tbh) - 4px);overflow:auto;padding:4px;touch-action:pan-x pan-y;position:relative}
+body.mob[data-mt="board"] #side,body.mob[data-mt="board"] #tabs,body.mob[data-mt="board"] .strip{display:none}
+body.mob[data-mt="board"] main{padding-bottom:0}
+body.mob[data-mt="hand"] #left,body.mob[data-mt="hand"] #players{display:none}
+body.mob[data-mt="players"] #boardWrap,body.mob[data-mt="players"] #me{display:none}
+body.mob[data-mt="market"] #side,body.mob[data-mt="market"] #tabs,body.mob[data-mt="market"] #board,body.mob[data-mt="market"] #stripL{display:none}
+body.mob[data-mt="goals"] #side,body.mob[data-mt="goals"] #tabs,body.mob[data-mt="goals"] #board,body.mob[data-mt="goals"] #stripR{display:none}
+body.mob[data-mt="board"] #bzoom{display:flex}
+#bzoom{position:fixed;right:10px;top:calc(var(--hh) + 8px);z-index:80;flex-direction:column;gap:6px}
+#bzoom button{width:40px;height:40px;border-radius:50%;background:rgba(20,10,22,.85);border:1px solid var(--gold);color:var(--gold2);font:700 22px/1 'Josefin Sans',sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+body.mob #mtabs{display:flex;position:fixed;left:0;right:0;bottom:0;height:var(--tbh);padding-bottom:env(safe-area-inset-bottom,0px);background:#140a16;border-top:1px solid var(--line);z-index:93}
+#mtabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:var(--mute);font:600 11px 'Josefin Sans',sans-serif;position:relative;padding:4px 0}
+#mtabs button img{height:26px;width:auto;max-width:34px;object-fit:contain;border-radius:4px;opacity:.75}
+#mtabs button.on{color:var(--gold2)}
+#mtabs button.on img{opacity:1;filter:drop-shadow(0 0 5px rgba(241,212,140,.6))}
+#mtabs button.on::before{content:'';position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--gold2)}
+#mtabs button .nb{position:absolute;top:3px;right:calc(50% - 26px);min-width:17px;height:17px;border-radius:9px;background:#5b2f63;color:#fff;font-size:11px;line-height:17px;padding:0 4px}
+#mtabs button.hot img{animation:glow2 1.4s infinite;opacity:1}
+#mtabs button.hot::after{content:'';position:absolute;top:5px;right:calc(50% - 22px);width:10px;height:10px;border-radius:50%;background:#ffd24a;box-shadow:0 0 8px #ffd24a}
+body.mob #hand{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+body.mob #majA{display:grid;grid-template-columns:1fr 2fr;gap:0 8px;align-items:start}
+body.mob #majA h4{grid-column:1/-1}
+body.mob #majA .mbox .agrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.mob #tilesA .agrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+body.mob #kA .agrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.mob .pill.msel{box-shadow:0 0 0 3px #fff,0 0 18px 6px rgba(255,255,255,.8)!important;background:rgba(255,255,255,.25)}
+body.mob #zoom,body.mob #zoom2,body.mob #zinfo{pointer-events:auto}
+body.mob #tip{display:none!important}
+body.mob .modal .in{width:96vw!important;max-width:96vw!important;padding:12px!important}
+body.mob #stage{z-index:91}
+body.mob .cbub{font-size:14px}
+body.mob .cbub h3{font-size:19px}
+/* téléphone tenu à l'horizontale : onglets à gauche, bandeau d'action à droite */
+@media (orientation: landscape){
+body.mob{--tbh:0px;--tbw:66px;--pw:min(38vw,340px)}
+body.mob #mtabs{top:var(--hh);bottom:0;right:auto;width:var(--tbw);height:auto;flex-direction:column;border-top:0;border-right:1px solid var(--line);padding-bottom:0}
+body.mob #mtabs button.on::before{top:22%;bottom:22%;left:0;right:auto;width:3px;height:auto;border-radius:0 3px 3px 0}
+body.mob #prompt{top:var(--hh);bottom:0;left:auto;right:0;width:var(--pw);max-height:none;border-top:0;border-left:2px solid var(--gold);box-shadow:-8px 0 20px rgba(0,0,0,.5)}
+body.mob main{margin-left:var(--tbw);margin-right:var(--pw);padding-bottom:12px}
+body.mob[data-mt="board"] #boardWrap{--bfit:min(calc(100vw - var(--tbw) - var(--pw) - 8px),calc(100dvh - var(--hh) - 8px));height:calc(100dvh - var(--hh))}
+body.mob #bzoom{right:calc(var(--pw) + 10px)}
+}
+
 </style>
 <div id="lobby" hidden></div>
 <div id="app" hidden>
+  <nav id="mtabs"><button data-mt="board"><img src="img/b/board3.webp" alt="" style="border-radius:50%">Plateau</button><button data-mt="hand"><img src="img/c/back.webp" alt="">Main<span class="nb" id="mtHand">0</span></button><button data-mt="players"><img id="mtPl" src="img/m/em1_e85aa8.webp" alt="">Joueurs</button><button data-mt="market"><img src="img/i/refresh.webp" alt="">Rivière</button><button data-mt="goals"><img src="img/c/PERM.webp" alt="">Objectifs</button></nav>
+  <div id="bzoom"><button id="bzIn" aria-label="Zoomer">+</button><button id="bzOut" aria-label="Dézoomer">−</button></div>
   <div id="top">
   <header>
     <img src="img/b/logo.webp" alt="">

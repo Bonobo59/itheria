@@ -63,6 +63,7 @@ const TUTO_STEPS = {
     { t: 'Bienvenue à Itheria', x: 'Tu diriges une famille qui veut devenir la plus influente de la cité. Le but : avoir le plus de <b>points de victoire (PV)</b> à la fin de la 3<sup>e</sup> manche.<br><br>Ce tutoriel est une vraie partie contre deux IA. Lis chaque bulle, puis joue : je commenterai chaque nouveauté au moment où elle arrive.' },
     { sel: '#board', t: 'Le plateau', x: 'Quatre factions se partagent la cité : les <b>Invisibles</b> (bleu), les <b>Scientistes</b> (vert), les <b>Orfèvres</b> (jaune) et les <b>Insurgés</b> (rouge). Chacune a ses cases d’action autour du plateau.<br><br>Au centre, l’<b>Assemblée</b> et ses sièges, qui rapportent des PV en fin de manche.' },
     { t: 'Le déroulement d’une manche', x: '1. <b>Actions</b> : à tour de rôle, chacun pose ses 7 émissaires sur les cases du plateau.<br>2. <b>Décomptes</b> : Domination, Loi, Soutien, puis Majorités (manches II et III) et Revenus.<br><br>La partie dure 3 manches. Je t’expliquerai chaque décompte quand il arrivera.' },
+    { mob: 1, sel: '#mtabs', t: 'Sur téléphone', x: 'Le jeu est rangé en onglets : <b>Plateau</b>, <b>Main</b>, <b>Joueurs</b>, <b>Rivière</b> (cartes et contrats) et <b>Objectifs</b> (majorités et tuiles Révolte). Un onglet qui clignote contient quelque chose à toucher.<br><br>Pince le plateau ou utilise + / − pour zoomer. Un appui long sur une carte l’agrandit ; sur une case du plateau, il affiche son effet.' },
     { sel: '#majA', t: 'D’où viennent les PV ?', x: 'Surtout de deux sources :<br>• le <b>Soutien</b> : avoir le plus de sièges dans une région de l’Assemblée ;<br>• les <b>Majorités</b> : ces cartes, décomptées en fin de manches II et III (3 PV au 1<sup>er</sup>, 1 PV au 2<sup>e</sup>).<br><br>Survole une carte Majorité pour voir le classement actuel.' },
   ],
   keep4: [
@@ -116,7 +117,9 @@ async function tutoPhase(ph) {
 let coachQ = Promise.resolve();
 function coach(steps) { coachQ = coachQ.then(() => coachRun(steps)); return coachQ; }
 async function coachRun(steps) {
+  steps = steps.filter(s => !s.mob || MOB());
   for (let i = 0; i < steps.length; i++) { if (!TUTO) return; await coachBubble(steps[i], i, steps.length); }
+  if (MOB() && pending) { mobLastK = null; mobAuto(); }
 }
 function coachBubble(st, i, n) {
   return new Promise(res => {
@@ -124,7 +127,9 @@ function coachBubble(st, i, n) {
     const spot = document.createElement('div'); spot.className = 'cspot';
     const bub = document.createElement('div'); bub.className = 'cbub';
     const sel = typeof st.sel === 'function' ? st.sel() : st.sel, el = sel && document.querySelector(sel);
-    bub.innerHTML = `<div class="ch"><span class="ctag">Tutoriel</span>${n > 1 ? `<span class="cn">${i + 1}/${n}</span>` : ''}</div><h3>${st.t}</h3><p>${st.x}</p><div class="cb"><button class="cskip">Passer le tutoriel</button><button class="cnext">${st.last || (i + 1 < n ? 'Suivant' : 'Compris !')}</button></div>`;
+    if (el) mobShow(el);
+    const tx = MOB() ? st.x.replace(/survole-la/gi, 'appui long dessus').replace(/Survole-les/g, 'Appuie longuement dessus').replace(/Survole/g, 'Appuie longuement sur') : st.x;
+    bub.innerHTML = `<div class="ch"><span class="ctag">Tutoriel</span>${n > 1 ? `<span class="cn">${i + 1}/${n}</span>` : ''}</div><h3>${st.t}</h3><p>${tx}</p><div class="cb"><button class="cskip">Passer le tutoriel</button><button class="cnext">${st.last || (i + 1 < n ? 'Suivant' : 'Compris !')}</button></div>`;
     document.body.append(blk, spot, bub);
     const place = () => {
       const W = Math.min(380, innerWidth - 24); bub.style.width = W + 'px';
@@ -579,6 +584,7 @@ const fxSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); fxS
 const stage = document.createElement('div'); stage.id = 'stage'; stage.innerHTML = '<img alt=""><div class="bz"></div>'; document.body.appendChild(stage);
 const spd = () => Math.max(0.35, Math.min(1.4, SPEED / 700));
 function stageRect() {
+  if (MOB()) { const top = $('#top').getBoundingClientRect().bottom + 6, bot = Math.min(innerHeight, $('#prompt').getBoundingClientRect().top) - 6; const w = Math.min(innerWidth * .72, (bot - top) / 1.4, 320); return { x: (innerWidth - w) / 2, y: top, w }; }
   const m = $('#majA').getBoundingClientRect(), top = $('#top').getBoundingClientRect().bottom + 4;
   const y0 = Math.max(top, m.top), h = Math.max(120, Math.min(m.bottom, innerHeight - 4) - y0);
   const w = Math.min(m.width, h / 1.4);
@@ -587,7 +593,7 @@ function stageRect() {
 // la carte jouée ne doit jamais passer sous le bandeau flottant : on la descend (et on la réduit si besoin)
 function fitStage() {
   if (stage.style.display !== 'block') return;
-  const tb = $('#top').getBoundingClientRect().bottom + 6, maxH = innerHeight - tb - 6;
+  const tb = $('#top').getBoundingClientRect().bottom + 6, maxH = (MOB() ? Math.min(innerHeight, $('#prompt').getBoundingClientRect().top) : innerHeight) - tb - 6;
   let w = stage.offsetWidth, h = stage.offsetHeight, left = stage.offsetLeft;
   if (!w || !h) return;
   if (h > maxH && maxH > 120) { const w2 = maxH * w / h; left += (w - w2) / 2; w = w2; stage.style.width = w + 'px'; stage.style.left = left + 'px'; }
@@ -842,19 +848,31 @@ $('#board').addEventListener('click', ev => {
   const k = el.dataset.k, ms = legalMap[k]; if (!ms) return;
   const sp = E.spaces()[k];
   let cand = ms;
+  if (MOB()) {
+    document.querySelectorAll('#board .pill.msel').forEach(x => x.classList.remove('msel')); el.classList.add('msel');
+    const p = pending.p, sides = [...new Set(ms.map(m => m.side))];
+    const btn = s => { const m = ms.filter(m => m.side === s).find(m => !m.robots) || ms.find(m => m.side === s); return `<button class="opt" data-ms="${s}">${facLogo(s)}${sp.dual ? 'Côté ' + esc(FAC_NAME[s]) : 'Poser ici'}${m.robots ? ' (−' + m.robots + ' robots)' : ''}</button>`; };
+    setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${pillDesc(k)}</div><div class="opts">${sides.map(btn).join('')}<button class="opt none" id="oBack">Annuler</button></div>`);
+    $('#prompt').querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const c = ms.filter(m => m.side === b.dataset.ms), m = c.find(m => !m.robots) || c[0]; lastSpace = k; resolve({ t: 'board', k: m.k, side: m.side, robots: m.robots }); });
+    $('#oBack').onclick = () => { el.classList.remove('msel'); showTurn(p); };
+    return;
+  }
   if (sp.dual) { const r = el.getBoundingClientRect(); const side = (ev.clientX - r.left) < r.width / 2 ? sp.dual[0] : sp.dual[1]; const m2 = ms.filter(m => m.side === side); if (!m2.length) { toast(`Ce côté (${FAC_NAME[side]}) n'est pas disponible.`); return; } cand = m2; }
   const m = cand.find(m => !m.robots) || cand[0];
   lastSpace = k;
   resolve({ t: 'board', k: m.k, side: m.side, robots: m.robots });
 });
-$('#board').addEventListener('mousemove', ev => {
-  const el = ev.target.closest('.pill'); const t = $('#tip');
-  if (!el) { if (!toast.h) t.hidden = true; return; }
-  const sp = E.spaces()[el.dataset.k];
+function pillDesc(k) {
+  const sp = E.spaces()[k];
   const fs = sp.dual ? sp.dual.map(f => FAC_NAME[f]).join(' / ') : FAC_NAME[sp.f];
   const n = (sp.inf ? '1 émissaire (sans limite)' : sp.n + ' émissaire' + (sp.n > 1 ? 's' : '')) + (sp.gold ? ' + ' + sp.gold + ' or' : '');
   const e = sp.dual ? 'siège de la faction choisie' : effLabel(sp.e);
-  t.hidden = false; t.style.transform = ''; t.innerHTML = `<b>${fs}</b> — ${n}<br>${esc(e)}${sp.pI ? '<br>+ jouer une Invention de n’importe quelle couleur' : ''}`;
+  return `<b>${fs}</b> — ${n}<br>${esc(e)}${sp.pI ? '<br>+ jouer une Invention de n’importe quelle couleur' : ''}`;
+}
+$('#board').addEventListener('mousemove', ev => {
+  const el = ev.target.closest('.pill'); const t = $('#tip');
+  if (!el) { if (!toast.h) t.hidden = true; return; }
+  t.hidden = false; t.style.transform = ''; t.innerHTML = pillDesc(el.dataset.k);
   t.style.left = (ev.clientX + 16) + 'px'; t.style.top = (ev.clientY + 12) + 'px';
 });
 $('#board').addEventListener('mouseleave', () => { $('#tip').hidden = true; });
@@ -896,7 +914,7 @@ function render() {
   // plateaux des joueurs sous la carte
   const order = [me].concat(G.players.filter(q => q !== me && !q.automa));
   $('#tabs').innerHTML = order.map(q => `<div class="tb" data-p="${q.i}" style="--pc:${q.color}"><h3>${esc(q.name)}${q === me ? ' (vous)' : ''}</h3>${tableau(q)}</div>`).join('');
-  renderAssets(me); appearNew();
+  renderAssets(me); appearNew(); mobAuto(); mobBadges();
   if (pending && pending.q.k !== 'turn') { /* garder le prompt */ }
 }
 
@@ -1066,38 +1084,47 @@ const SECRET_TXT = {
   S03: ['Quand vous posez un émissaire, vous pouvez payer 1 or pour déplacer un de vos espions (de n\u2019importe où).', 'Quand vous posez un émissaire, vous pouvez payer 2 or pour poser un espion où vous voulez, ou déplacer gratuitement un de vos espions.'],
   S04: ['Une fois par tour : défaussez ou dépensez 3 éléments au total (cartes de votre main et/ou robots) pour prendre un contrat.', 'Une fois par tour : même effet pour seulement 2 éléments (cartes de votre main et/ou robots).'],
 };
+function hideZoom() { zoomEl = null; clearTimeout(zoomT); $('#zoom').style.display = 'none'; $('#zinfo').style.display = 'none'; $('#zoom2').style.display = 'none'; }
 document.addEventListener('mouseover', ev => {
-  const im = ev.target.closest('[data-zoom]'); const z = $('#zoom');
+  if (MOB()) return; // au doigt : appui long
+  const im = ev.target.closest('[data-zoom]');
   if (im === zoomEl) return;
-  zoomEl = im; clearTimeout(zoomT); z.style.display = 'none'; $('#zinfo').style.display = 'none'; $('#zoom2').style.display = 'none';
+  hideZoom(); zoomEl = im;
   if (!im) return;
-  zoomT = setTimeout(() => {
-    if (zoomEl !== im || !document.body.contains(im)) return;
-    z.src = im.dataset.zoom; z.style.display = 'block';
-    const sm = /\/(S0\d)([ab])\.webp/.exec(im.dataset.zoom), z2 = $('#zoom2');
-    const big = /\/(t)\//.test(z.src) ? 220 : 300; z.style.width = big + 'px';
-    const r = im.getBoundingClientRect();
-    let x = r.left - big - 14; if (x < 8) x = r.right + 14;
-    if (x + big > innerWidth - 8) x = Math.max(8, innerWidth - big - 8);
-    let y = Math.min(window.innerHeight - big * 1.45, Math.max(8, r.top - 40));
-    z.style.left = x + 'px'; z.style.top = y + 'px';
-    if (sm) { // recto / verso côte à côte
-      z2.src = `img/c/${sm[1]}${sm[2] === 'a' ? 'b' : 'a'}.webp`; z2.style.width = big + 'px'; z2.style.display = 'block';
-      let x2 = x + big + 10; if (x2 + big > innerWidth - 8) { x2 = x; z.style.left = (x - big - 10) + 'px'; }
-      z2.style.left = x2 + 'px'; z2.style.top = y + 'px';
-    }
-    if (sm && SECRET_TXT[sm[1]]) { // descriptif écrit du pouvoir permanent
-      const zi = $('#zinfo'), st = SECRET_TXT[sm[1]];
-      zi.innerHTML = `<h4>${esc(C[sm[1]].name)} — pouvoir permanent</h4><p class="case"><b>Niveau 1</b> (face A) : ${esc(st[0])}</p><p class="case"><b>Niveau 2</b> (face B, influence Scientistes à 8) : ${esc(st[1])}</p>`;
-      const l = Math.min(parseFloat(z.style.left), parseFloat(z2.style.left)), wd = big * 2 + 10;
-      zi.style.width = wd + 'px'; zi.style.left = l + 'px'; zi.style.display = 'block';
-      let top = parseFloat(z.style.top) + z.getBoundingClientRect().height + 8; if (!z.getBoundingClientRect().height) top = parseFloat(z.style.top) + big * 1.4 + 8;
-      if (top + zi.offsetHeight > innerHeight - 8) top = Math.max(8, parseFloat(z.style.top) - zi.offsetHeight - 8);
-      zi.style.top = top + 'px';
-    }
-    if (im.dataset.maj) majInfo(im.dataset.maj, +im.dataset.mr, x, big, z);
-  }, im.closest('#prompt') ? 500 : 750);
+  zoomT = setTimeout(() => { if (zoomEl === im && document.body.contains(im)) zoomShow(im, false); }, im.closest('#prompt') ? 500 : 750);
 });
+function zoomShow(im, mob) {
+  const z = $('#zoom');
+  z.src = im.dataset.zoom; z.style.display = 'block';
+  const sm = /\/(S0\d)([ab])\.webp/.exec(im.dataset.zoom), z2 = $('#zoom2');
+  let big = /\/(t)\//.test(z.src) ? 220 : 300;
+  let x, y;
+  if (mob) {
+    big = Math.min(sm ? (innerWidth - 30) / 2 : innerWidth * (/\/(t)\//.test(z.src) ? .6 : .78), 340);
+    x = (innerWidth - (sm ? big * 2 + 10 : big)) / 2; y = 52;
+  } else {
+    const r = im.getBoundingClientRect();
+    x = r.left - big - 14; if (x < 8) x = r.right + 14;
+    if (x + big > innerWidth - 8) x = Math.max(8, innerWidth - big - 8);
+    y = Math.min(window.innerHeight - big * 1.45, Math.max(8, r.top - 40));
+  }
+  z.style.width = big + 'px'; z.style.left = x + 'px'; z.style.top = y + 'px';
+  if (sm) { // recto / verso côte à côte
+    z2.src = `img/c/${sm[1]}${sm[2] === 'a' ? 'b' : 'a'}.webp`; z2.style.width = big + 'px'; z2.style.display = 'block';
+    let x2 = x + big + 10; if (x2 + big > innerWidth - 8) { x2 = x; z.style.left = (x - big - 10) + 'px'; }
+    z2.style.left = x2 + 'px'; z2.style.top = y + 'px';
+  }
+  if (sm && SECRET_TXT[sm[1]]) { // descriptif écrit du pouvoir permanent
+    const zi = $('#zinfo'), st = SECRET_TXT[sm[1]];
+    zi.innerHTML = `<h4>${esc(C[sm[1]].name)} — pouvoir permanent</h4><p class="case"><b>Niveau 1</b> (face A) : ${esc(st[0])}</p><p class="case"><b>Niveau 2</b> (face B, influence Scientistes à 8) : ${esc(st[1])}</p>`;
+    const l = Math.min(parseFloat(z.style.left), parseFloat(z2.style.left)), wd = big * 2 + 10;
+    zi.style.width = wd + 'px'; zi.style.left = l + 'px'; zi.style.display = 'block';
+    let top = parseFloat(z.style.top) + z.getBoundingClientRect().height + 8; if (!z.getBoundingClientRect().height) top = parseFloat(z.style.top) + big * 1.4 + 8;
+    if (top + zi.offsetHeight > innerHeight - 8) top = Math.max(8, parseFloat(z.style.top) - zi.offsetHeight - 8);
+    zi.style.top = top + 'px';
+  }
+  if (im.dataset.maj) majInfo(im.dataset.maj, +im.dataset.mr, x, big, z);
+}
 function majTable(hs, valf) {
   const list = hs.map(q => ({ q, p: q, v: valf(q) })).sort((a, b) => b.v - a.v);
   const rk = new Map(E.rank(list).map(x => [x.p, x.rank]));
@@ -1178,6 +1205,103 @@ function startNet(players, seed, mySeat, levels) {
   return E;
 }
 function abortPending() { if (pending) { pending = null; } }
+
+// ================= interface téléphone =================
+const MQ = matchMedia('(max-width: 820px), (pointer: coarse) and (max-height: 520px)');
+const MOB = () => document.body.classList.contains('mob');
+let mobTab = 'board', mobLastK = null, mobZoom = 1;
+function mobApply() { document.body.classList.toggle('mob', MQ.matches); if (MQ.matches) mobSetTab(mobTab, true); else delete document.body.dataset.mt; }
+function mobSetTab(t, quiet) {
+  mobTab = t; document.body.dataset.mt = t;
+  document.querySelectorAll('#mtabs button').forEach(b => b.classList.toggle('on', b.dataset.mt === t));
+  if (!quiet) { window.scrollTo(0, 0); hideZoom(); }
+  if (t === 'board') requestAnimationFrame(mobClampZoom);
+}
+// panneau qui contient un élément (pour afficher le bon onglet, ou viser son bouton quand il est caché)
+function mobPanelOf(el) {
+  if (!el || !el.closest) return null;
+  if (el.closest('#board')) return 'board';
+  if (el.closest('#me')) return 'hand';
+  if (el.closest('#side,#tabs')) return 'players';
+  if (el.closest('#stripR')) return 'market';
+  if (el.closest('#stripL')) return 'goals';
+  return null;
+}
+function mobShow(el) { const t = mobPanelOf(el); if (MOB() && t && t !== mobTab) mobSetTab(t); }
+// un élément caché (autre onglet) : les animations visent le bouton de son onglet
+const _gbcr = Element.prototype.getBoundingClientRect;
+Element.prototype.getBoundingClientRect = function () {
+  const r = _gbcr.call(this);
+  if (r.width || r.height || !document.body.classList.contains('mob') || this.id === 'mtabs') return r;
+  const t = mobPanelOf(this), b = t && document.querySelector(`#mtabs button[data-mt="${t}"]`);
+  return b ? _gbcr.call(b) : r;
+};
+// onglet ouvert automatiquement quand le jeu attend un choix à un endroit précis
+const MOB_AUTO = { keep4: 'hand', card: 'hand', discard1: 'hand', discardX: 'hand', river: 'market', tile: 'goals', seat: 'board', spyZone: 'board', spyMove: 'board', moveEnemySpy: 'board', enemySeat: 'board', enemySeatMove: 'board', seatRemove: 'board', spyRemove: 'board', validate: 'players', slot: 'players' };
+function mobAuto() {
+  if (!MOB() || !pending || pending.p.i !== ME) { mobLastK = null; return; }
+  const q = pending.q, key = q.k + ':' + G.round + ':' + (G.log ? G.log.length : 0);
+  if (key === mobLastK) return; mobLastK = key;
+  let t = MOB_AUTO[q.k];
+  if (q.k === 'contract' && q.o.every(o => G.kpub.includes(o.v))) t = 'market';
+  if (q.k === 'turn') t = 'board';
+  if (t && t !== mobTab) { mobSetTab(t, true); window.scrollTo(0, 0); }
+}
+// pastilles : un onglet brille quand on peut y cliquer quelque chose
+function mobBadges() {
+  if (!MOB() || !G) return;
+  const me = G.players[ME]; const nb = $('#mtHand'); if (nb) nb.textContent = me.hand.length;
+  const pi = $('#mtPl'); if (pi) pi.src = mimg('em1', me.color);
+  const hot = {
+    board: '#board .pill.legal, #board .reg, #board [data-szi], #board .spy.pickable',
+    hand: '#hand img.play, #hand.keep img:not(.sel)',
+    market: '#riverA .pick, #kA .pick, #rfB',
+    goals: '#tilesA .pick',
+    players: '.ktc.pick, .pz.pick',
+  };
+  for (const t in hot) { const b = document.querySelector(`#mtabs button[data-mt="${t}"]`); if (b) b.classList.toggle('hot', !!(pending && pending.p.i === ME && t !== mobTab && document.querySelector(hot[t]))); }
+}
+// zoom du plateau : boutons + / − et pincement à deux doigts
+function mobClampZoom() { mobZoom = Math.max(1, Math.min(3.5, mobZoom)); document.body.style.setProperty('--bz', mobZoom); }
+function mobZoomAt(z, cx, cy) {
+  const w = $('#boardWrap'), b = $('#board'), r0 = _gbcr.call(b), wr = _gbcr.call(w);
+  const fx = (cx - r0.left) / r0.width, fy = (cy - r0.top) / r0.height;
+  mobZoom = z; mobClampZoom();
+  const r1 = _gbcr.call(b);
+  w.scrollLeft += (r1.left + fx * r1.width) - cx; w.scrollTop += (r1.top + fy * r1.height) - cy;
+}
+{
+  const w = () => $('#boardWrap');
+  $('#bzIn').onclick = () => { const r = _gbcr.call(w()); mobZoomAt(mobZoom * 1.5, r.left + r.width / 2, r.top + r.height / 2); };
+  $('#bzOut').onclick = () => { const r = _gbcr.call(w()); mobZoomAt(mobZoom / 1.5, r.left + r.width / 2, r.top + r.height / 2); };
+  let pinch = null;
+  const d = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  document.addEventListener('touchstart', ev => { if (!MOB() || mobTab !== 'board' || ev.touches.length !== 2 || !ev.target.closest('#boardWrap')) return; pinch = { d: d(ev.touches), z: mobZoom }; }, { passive: true });
+  document.addEventListener('touchmove', ev => {
+    if (!pinch || ev.touches.length !== 2) return;
+    ev.preventDefault();
+    const t = ev.touches; mobZoomAt(pinch.z * d(t) / pinch.d, (t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2);
+  }, { passive: false });
+  document.addEventListener('touchend', ev => { if (ev.touches.length < 2) pinch = null; }, { passive: true });
+}
+$('#mtabs').onclick = ev => { const b = ev.target.closest('button[data-mt]'); if (b) mobSetTab(b.dataset.mt); };
+// appui long : zoom sur une carte, une tuile, un contrat, une majorité ; ou description d'une case du plateau
+let lpT = null, lpDone = false;
+document.addEventListener('touchstart', ev => {
+  if (!MOB()) return;
+  if ($('#zoom').style.display === 'block' && !ev.target.closest('#zinfo')) { hideZoom(); lpDone = true; return; }
+  lpDone = false; clearTimeout(lpT);
+  if (ev.touches.length !== 1) return;
+  const im = ev.target.closest('[data-zoom]'), pill = ev.target.closest('#board .pill');
+  if (!im && !pill) return;
+  lpT = setTimeout(() => { lpDone = true; if (im) zoomShow(im, true); else toast(pillDesc(pill.dataset.k).replace(/<br>/g, ' — ').replace(/<[^>]+>/g, '')); }, 430);
+}, { passive: true });
+document.addEventListener('touchmove', () => clearTimeout(lpT), { passive: true });
+document.addEventListener('touchend', () => clearTimeout(lpT), { passive: true });
+document.addEventListener('click', ev => { if (MOB() && lpDone) { lpDone = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
+document.addEventListener('contextmenu', ev => { if (MOB() && ev.target.closest('[data-zoom], #board')) ev.preventDefault(); });
+MQ.addEventListener ? MQ.addEventListener('change', mobApply) : MQ.addListener(mobApply);
+mobApply();
 window.ITH = { io, get E() { return E; }, get G() { return G; }, get ME() { return ME; }, setPrompt, render, renderTicker, startNet, abortPending, get SPEED() { return SPEED; } };
 initMenu();
 }
