@@ -63,7 +63,7 @@ const TUTO_STEPS = {
     { t: 'Bienvenue à Itheria', x: 'Tu diriges une famille qui veut devenir la plus influente de la cité. Le but : avoir le plus de <b>points de victoire (PV)</b> à la fin de la 3<sup>e</sup> manche.<br><br>Ce tutoriel est une vraie partie contre deux IA. Lis chaque bulle, puis joue : je commenterai chaque nouveauté au moment où elle arrive.' },
     { sel: '#board', t: 'Le plateau', x: 'Quatre factions se partagent la cité : les <b>Invisibles</b> (bleu), les <b>Scientistes</b> (vert), les <b>Orfèvres</b> (jaune) et les <b>Insurgés</b> (rouge). Chacune a ses cases d’action autour du plateau.<br><br>Au centre, l’<b>Assemblée</b> et ses sièges, qui rapportent des PV en fin de manche.' },
     { t: 'Le déroulement d’une manche', x: '1. <b>Actions</b> : à tour de rôle, chacun pose ses 7 émissaires sur les cases du plateau.<br>2. <b>Décomptes</b> : Domination, Loi, Soutien, puis Majorités (manches II et III) et Revenus.<br><br>La partie dure 3 manches. Je t’expliquerai chaque décompte quand il arrivera.' },
-    { mob: 1, sel: '#mtabs', t: 'Sur téléphone', x: 'Le jeu est rangé en onglets : <b>Plateau</b>, <b>Main</b>, <b>Joueurs</b>, <b>Rivière</b> (cartes et contrats) et <b>Objectifs</b> (majorités et tuiles Révolte). Un onglet qui clignote contient quelque chose à toucher.<br><br>Pince le plateau ou utilise + / − pour zoomer. Un appui long sur une carte l’agrandit ; sur une case du plateau, il affiche son effet.' },
+    { mob: 1, sel: '#mtabs', t: 'Sur téléphone', x: 'Le jeu est rangé en onglets. <b>Plateau</b> : le plateau, puis ta zone, ta main et les adversaires en faisant défiler. Puis <b>Rivière</b>, <b>Contrats</b>, <b>Tuiles</b> Révolte, <b>Joueurs</b> (les plateaux de chacun) et <b>Objectifs</b> (les majorités). Un onglet qui clignote contient quelque chose à toucher.<br><br>Pince l\u2019écran pour zoomer. Un appui long sur une carte l\u2019agrandit ; sur une case du plateau, il affiche son effet.' },
     { sel: '#majA', t: 'D’où viennent les PV ?', x: 'Surtout de deux sources :<br>• le <b>Soutien</b> : avoir le plus de sièges dans une région de l’Assemblée ;<br>• les <b>Majorités</b> : ces cartes, décomptées en fin de manches II et III (3 PV au 1<sup>er</sup>, 1 PV au 2<sup>e</sup>).<br><br>Survole une carte Majorité pour voir le classement actuel.' },
   ],
   keep4: [
@@ -584,7 +584,14 @@ const fxSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); fxS
 const stage = document.createElement('div'); stage.id = 'stage'; stage.innerHTML = '<img alt=""><div class="bz"></div>'; document.body.appendChild(stage);
 const spd = () => Math.max(0.35, Math.min(1.4, SPEED / 700));
 function stageRect() {
-  if (MOB()) { const top = $('#top').getBoundingClientRect().bottom + 6, bot = Math.min(innerHeight, $('#prompt').getBoundingClientRect().top) - 6; const w = Math.min(innerWidth * .72, (bot - top) / 1.4, 320); return { x: (innerWidth - w) / 2, y: top, w }; }
+  if (MOB()) { // sous le plateau (onglet Plateau), par-dessus ta main
+    const top = $('#top').getBoundingClientRect().bottom + 6, land = innerWidth > innerHeight;
+    const pr = $('#prompt').getBoundingClientRect(), right = land ? pr.left : innerWidth;
+    const w = Math.min(right * .72, 300, land ? (innerHeight - top - 8) / 1.4 : 999);
+    const bb = mobTab === 'board' && !land ? $('#board').getBoundingClientRect() : null;
+    const y = bb && bb.width ? Math.max(top, bb.bottom + 6) : top;
+    return { x: (right - w) / 2, y, w };
+  }
   const m = $('#majA').getBoundingClientRect(), top = $('#top').getBoundingClientRect().bottom + 4;
   const y0 = Math.max(top, m.top), h = Math.max(120, Math.min(m.bottom, innerHeight - 4) - y0);
   const w = Math.min(m.width, h / 1.4);
@@ -593,7 +600,13 @@ function stageRect() {
 // la carte jouée ne doit jamais passer sous le bandeau flottant : on la descend (et on la réduit si besoin)
 function fitStage() {
   if (stage.style.display !== 'block') return;
-  const tb = $('#top').getBoundingClientRect().bottom + 6, maxH = (MOB() ? Math.min(innerHeight, $('#prompt').getBoundingClientRect().top) : innerHeight) - tb - 6;
+  if (MOB()) { // au téléphone : la carte garde sa taille ; on fait défiler la page pour la voir en entier
+    const tb = $('#top').getBoundingClientRect().bottom + 6, r = _gbcr.call(stage), lim = Math.min(innerHeight, $('#prompt').getBoundingClientRect().top) - 6;
+    if (stage.offsetTop - scrollY < tb) stage.style.top = (tb + scrollY) + 'px';
+    else if (stage.offsetTop - scrollY + stage.offsetHeight > lim) window.scrollBy({ top: Math.min(stage.offsetTop - scrollY - tb, stage.offsetTop - scrollY + stage.offsetHeight - lim), behavior: 'smooth' });
+    return;
+  }
+  const tb = $('#top').getBoundingClientRect().bottom + 6, maxH = innerHeight - tb - 6;
   let w = stage.offsetWidth, h = stage.offsetHeight, left = stage.offsetLeft;
   if (!w || !h) return;
   if (h > maxH && maxH > 120) { const w2 = maxH * w / h; left += (w - w2) / 2; w = w2; stage.style.width = w + 'px'; stage.style.left = left + 'px'; }
@@ -805,7 +818,7 @@ function showBoost(p, q) {
   bz.className = 'bz on';
   const first = q.o[0].v;
   bz.onclick = () => { bz.className = 'bz'; resolve(first); };
-  setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)} Cliquez la zone de boost entourée de jaune sur la carte (${esc(q.o[0].l.replace('Booster : ', ''))}).</div><div class="opts">${q.o.slice(1).map((o, i) => `<button class="opt" data-i="${i + 1}">${esc(o.l)}</button>`).join('')}<button class="opt none" id="oNone">${esc(q.none)}</button></div>`);
+  setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)} Cliquez la zone de boost entourée de jaune sur la carte (${esc(q.o[0].l.replace('Booster : ', ''))}).</div><div class="opts">${q.o.slice(MOB() ? 0 : 1).map((o, i) => `<button class="opt" data-i="${i + (MOB() ? 0 : 1)}">${esc(o.l)}</button>`).join('')}<button class="opt none" id="oNone">${esc(q.none)}</button></div>`);
   $('#prompt').querySelectorAll('.opt[data-i]').forEach(b => b.onclick = () => { bz.className = 'bz'; resolve(q.o[+b.dataset.i].v); });
   $('#oNone').onclick = () => { bz.className = 'bz'; resolve(null); };
 }
@@ -848,15 +861,14 @@ $('#board').addEventListener('click', ev => {
   const k = el.dataset.k, ms = legalMap[k]; if (!ms) return;
   const sp = E.spaces()[k];
   let cand = ms;
-  if (MOB()) {
-    document.querySelectorAll('#board .pill.msel').forEach(x => x.classList.remove('msel')); el.classList.add('msel');
+  if (MOB() && sp.dual && new Set(ms.map(m => m.side)).size > 1) { // case double au doigt : on choisit le côté
     const p = pending.p, sides = [...new Set(ms.map(m => m.side))];
-    const btn = s => { const m = ms.filter(m => m.side === s).find(m => !m.robots) || ms.find(m => m.side === s); return `<button class="opt" data-ms="${s}">${facLogo(s)}${sp.dual ? 'Côté ' + esc(FAC_NAME[s]) : 'Poser ici'}${m.robots ? ' (−' + m.robots + ' robots)' : ''}</button>`; };
-    setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${pillDesc(k)}</div><div class="opts">${sides.map(btn).join('')}<button class="opt none" id="oBack">Annuler</button></div>`);
+    setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${pillDesc(k)}</div><div class="opts">${sides.map(s => `<button class="opt" data-ms="${s}">${facLogo(s)}Côté ${esc(FAC_NAME[s])}</button>`).join('')}<button class="opt none" id="oBack">Annuler</button></div>`);
     $('#prompt').querySelectorAll('[data-ms]').forEach(b => b.onclick = () => { const c = ms.filter(m => m.side === b.dataset.ms), m = c.find(m => !m.robots) || c[0]; lastSpace = k; resolve({ t: 'board', k: m.k, side: m.side, robots: m.robots }); });
-    $('#oBack').onclick = () => { el.classList.remove('msel'); showTurn(p); };
+    $('#oBack').onclick = () => showTurn(p);
     return;
   }
+  if (MOB()) { const m = ms.find(m => !m.robots) || ms[0]; lastSpace = k; return resolve({ t: 'board', k: m.k, side: m.side, robots: m.robots }); }
   if (sp.dual) { const r = el.getBoundingClientRect(); const side = (ev.clientX - r.left) < r.width / 2 ? sp.dual[0] : sp.dual[1]; const m2 = ms.filter(m => m.side === side); if (!m2.length) { toast(`Ce côté (${FAC_NAME[side]}) n'est pas disponible.`); return; } cand = m2; }
   const m = cand.find(m => !m.robots) || cand[0];
   lastSpace = k;
@@ -892,7 +904,7 @@ function render() {
   const playable = choosing ? new Set(pending.q.o.map(o => o.v)) : new Set();
   if (pending && pending.q.k === 'keep4' && keepSel) {
     const q = pending.q;
-    $('#me').innerHTML = `<h3>Votre main <small>main de départ : gardez 4 cartes</small></h3><div class="cards keep" id="hand">${q.o.map(o => `<div class="kc"><img src="${o.img}" data-zoom="${o.img}" data-k="${o.v}" class="${keepSel.has(o.v) ? 'sel' : ''}" alt="${esc(o.l)}">${keepSel.size === 4 && [...keepSel][3] === o.v ? '<button class="kok" id="kOk">Valider ?</button>' : ''}</div>`).join('')}</div><div class="keepbar"><span class="kcnt">${keepSel.size}/4 cartes choisies</span></div>`;
+    $('#me').innerHTML = `${MOB() ? `<div class="keepmaj">${$('#majA').innerHTML}</div>` : ''}<h3>Votre main <small>main de départ : gardez 4 cartes</small></h3><div class="cards keep" id="hand">${q.o.map(o => `<div class="kc"><img src="${o.img}" data-zoom="${o.img}" data-k="${o.v}" class="${keepSel.has(o.v) ? 'sel' : ''}" alt="${esc(o.l)}">${keepSel.size === 4 && [...keepSel][3] === o.v ? '<button class="kok" id="kOk">Valider ?</button>' : ''}</div>`).join('')}</div><div class="keepbar"><span class="kcnt">${keepSel.size}/4 cartes choisies</span></div>`;
     $('#hand').onclick = ev => { const im = ev.target.closest('img[data-k]'); if (!im) return; const v = im.dataset.k; if (keepSel.has(v)) keepSel.delete(v); else if (keepSel.size < 4) keepSel.add(v); render(); };
     if ($('#kOk')) $('#kOk').onclick = () => { if (keepSel.size !== 4) return; const v = [...keepSel]; keepSel = null; resolve(v); };
   } else {
@@ -1209,22 +1221,22 @@ function abortPending() { if (pending) { pending = null; } }
 // ================= interface téléphone =================
 const MQ = matchMedia('(max-width: 820px), (pointer: coarse) and (max-height: 520px)');
 const MOB = () => document.body.classList.contains('mob');
-let mobTab = 'board', mobLastK = null, mobZoom = 1;
+let mobTab = 'board', mobLastK = null;
 function mobApply() { document.body.classList.toggle('mob', MQ.matches); if (MQ.matches) mobSetTab(mobTab, true); else delete document.body.dataset.mt; }
 function mobSetTab(t, quiet) {
   mobTab = t; document.body.dataset.mt = t;
   document.querySelectorAll('#mtabs button').forEach(b => b.classList.toggle('on', b.dataset.mt === t));
   if (!quiet) { window.scrollTo(0, 0); hideZoom(); }
-  if (t === 'board') requestAnimationFrame(mobClampZoom);
 }
 // panneau qui contient un élément (pour afficher le bon onglet, ou viser son bouton quand il est caché)
 function mobPanelOf(el) {
   if (!el || !el.closest) return null;
-  if (el.closest('#board')) return 'board';
-  if (el.closest('#me')) return 'hand';
-  if (el.closest('#side,#tabs')) return 'players';
-  if (el.closest('#stripR')) return 'market';
-  if (el.closest('#stripL')) return 'goals';
+  if (el.closest('#board,#me,#side')) return 'board';
+  if (el.closest('#tabs')) return 'players';
+  if (el.closest('#riverA')) return 'river';
+  if (el.closest('#kA')) return 'contracts';
+  if (el.closest('#tilesA')) return 'tiles';
+  if (el.closest('#majA')) return 'goals';
   return null;
 }
 function mobShow(el) { const t = mobPanelOf(el); if (MOB() && t && t !== mobTab) mobSetTab(t); }
@@ -1237,52 +1249,31 @@ Element.prototype.getBoundingClientRect = function () {
   return b ? _gbcr.call(b) : r;
 };
 // onglet ouvert automatiquement quand le jeu attend un choix à un endroit précis
-const MOB_AUTO = { keep4: 'hand', card: 'hand', discard1: 'hand', discardX: 'hand', river: 'market', tile: 'goals', seat: 'board', spyZone: 'board', spyMove: 'board', moveEnemySpy: 'board', enemySeat: 'board', enemySeatMove: 'board', seatRemove: 'board', spyRemove: 'board', validate: 'players', slot: 'players' };
+const MOB_AUTO = { keep4: 'board', card: 'board', discard1: 'board', discardX: 'board', river: 'river', tile: 'tiles', seat: 'board', spyZone: 'board', spyMove: 'board', moveEnemySpy: 'board', enemySeat: 'board', enemySeatMove: 'board', seatRemove: 'board', spyRemove: 'board', validate: 'board', slot: 'board' };
+const MOB_SCROLL = { turn: '#board', keep4: '#me', card: '#me', discard1: '#me', discardX: '#me', validate: '#mypl', slot: '#mypl' };
 function mobAuto() {
   if (!MOB() || !pending || pending.p.i !== ME) { mobLastK = null; return; }
   const q = pending.q, key = q.k + ':' + G.round + ':' + (G.log ? G.log.length : 0);
   if (key === mobLastK) return; mobLastK = key;
   let t = MOB_AUTO[q.k];
-  if (q.k === 'contract' && q.o.every(o => G.kpub.includes(o.v))) t = 'market';
+  if (q.k === 'contract' && q.o.every(o => G.kpub.includes(o.v))) t = 'contracts';
   if (q.k === 'turn') t = 'board';
   if (t && t !== mobTab) { mobSetTab(t, true); window.scrollTo(0, 0); }
+  const sc = MOB_SCROLL[q.k] && document.querySelector(MOB_SCROLL[q.k]);
+  if (sc) requestAnimationFrame(() => sc.scrollIntoView({ block: 'start', behavior: 'smooth' }));
 }
 // pastilles : un onglet brille quand on peut y cliquer quelque chose
 function mobBadges() {
   if (!MOB() || !G) return;
-  const me = G.players[ME]; const nb = $('#mtHand'); if (nb) nb.textContent = me.hand.length;
+  const me = G.players[ME];
   const pi = $('#mtPl'); if (pi) pi.src = mimg('em1', me.color);
   const hot = {
-    board: '#board .pill.legal, #board .reg, #board [data-szi], #board .spy.pickable',
-    hand: '#hand img.play, #hand.keep img:not(.sel)',
-    market: '#riverA .pick, #kA .pick, #rfB',
-    goals: '#tilesA .pick',
-    players: '.ktc.pick, .pz.pick',
+    board: '#board .pill.legal, #board .reg, #board [data-szi], #board .spy.pickable, #hand img.play, .ktc.pick',
+    river: '#riverA .pick, #rfB',
+    contracts: '#kA .pick',
+    tiles: '#tilesA .pick',
   };
   for (const t in hot) { const b = document.querySelector(`#mtabs button[data-mt="${t}"]`); if (b) b.classList.toggle('hot', !!(pending && pending.p.i === ME && t !== mobTab && document.querySelector(hot[t]))); }
-}
-// zoom du plateau : boutons + / − et pincement à deux doigts
-function mobClampZoom() { mobZoom = Math.max(1, Math.min(3.5, mobZoom)); document.body.style.setProperty('--bz', mobZoom); }
-function mobZoomAt(z, cx, cy) {
-  const w = $('#boardWrap'), b = $('#board'), r0 = _gbcr.call(b), wr = _gbcr.call(w);
-  const fx = (cx - r0.left) / r0.width, fy = (cy - r0.top) / r0.height;
-  mobZoom = z; mobClampZoom();
-  const r1 = _gbcr.call(b);
-  w.scrollLeft += (r1.left + fx * r1.width) - cx; w.scrollTop += (r1.top + fy * r1.height) - cy;
-}
-{
-  const w = () => $('#boardWrap');
-  $('#bzIn').onclick = () => { const r = _gbcr.call(w()); mobZoomAt(mobZoom * 1.5, r.left + r.width / 2, r.top + r.height / 2); };
-  $('#bzOut').onclick = () => { const r = _gbcr.call(w()); mobZoomAt(mobZoom / 1.5, r.left + r.width / 2, r.top + r.height / 2); };
-  let pinch = null;
-  const d = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  document.addEventListener('touchstart', ev => { if (!MOB() || mobTab !== 'board' || ev.touches.length !== 2 || !ev.target.closest('#boardWrap')) return; pinch = { d: d(ev.touches), z: mobZoom }; }, { passive: true });
-  document.addEventListener('touchmove', ev => {
-    if (!pinch || ev.touches.length !== 2) return;
-    ev.preventDefault();
-    const t = ev.touches; mobZoomAt(pinch.z * d(t) / pinch.d, (t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2);
-  }, { passive: false });
-  document.addEventListener('touchend', ev => { if (ev.touches.length < 2) pinch = null; }, { passive: true });
 }
 $('#mtabs').onclick = ev => { const b = ev.target.closest('button[data-mt]'); if (b) mobSetTab(b.dataset.mt); };
 // appui long : zoom sur une carte, une tuile, un contrat, une majorité ; ou description d'une case du plateau
@@ -1299,7 +1290,8 @@ document.addEventListener('touchstart', ev => {
 document.addEventListener('touchmove', () => clearTimeout(lpT), { passive: true });
 document.addEventListener('touchend', () => clearTimeout(lpT), { passive: true });
 document.addEventListener('click', ev => { if (MOB() && lpDone) { lpDone = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
-document.addEventListener('contextmenu', ev => { if (MOB() && ev.target.closest('[data-zoom], #board')) ev.preventDefault(); });
+document.addEventListener('contextmenu', ev => { if (MOB() && ev.target.closest('#app')) ev.preventDefault(); });
+document.addEventListener('dragstart', ev => { if (MOB() && ev.target.tagName === 'IMG') ev.preventDefault(); });
 MQ.addEventListener ? MQ.addEventListener('change', mobApply) : MQ.addListener(mobApply);
 mobApply();
 window.ITH = { io, get E() { return E; }, get G() { return G; }, get ME() { return ME; }, setPrompt, render, renderTicker, startNet, abortPending, get SPEED() { return SPEED; } };

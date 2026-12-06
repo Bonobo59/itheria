@@ -250,7 +250,6 @@ main{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-item
 
 /* ================= interface téléphone (body.mob) ================= */
 #mtabs{display:none}
-#bzoom{display:none}
 body.mob{--hh:44px;--tbh:calc(58px + env(safe-area-inset-bottom,0px));overscroll-behavior-y:contain}
 body.mob header{height:var(--hh);gap:8px;padding:0 8px}
 body.mob header img{height:26px}
@@ -270,24 +269,28 @@ body.mob{touch-action:manipulation}
 body.mob .tbtn{min-height:40px;padding:7px 11px;font-size:14px}
 body.mob .tbtn small{display:none}
 body.mob main{display:flex;flex-direction:column;padding-bottom:calc(var(--ph,90px) + var(--tbh) + 10px)}
-body.mob #side{order:-1;border-left:0;padding:8px 8px 10px;min-height:0}
+body.mob #side{border-left:0;padding:8px 8px 10px;min-height:0}
 body.mob #left{padding-bottom:0}
 body.mob #tabs{padding:6px 8px}
 body.mob #boardWrap{display:block;padding:6px 8px}
 body.mob .strip{flex-direction:column;gap:10px}
-body.mob #board{width:calc(var(--bfit) * var(--bz,1));margin:0 auto}
-body.mob[data-mt="board"] #boardWrap{--bfit:min(calc(100vw - 8px),calc(100dvh - var(--hh) - var(--ph,90px) - var(--tbh) - 12px));height:calc(100dvh - var(--hh) - var(--ph,90px) - var(--tbh) - 4px);overflow:auto;padding:4px;touch-action:pan-x pan-y;position:relative}
-body.mob[data-mt="board"] #side,body.mob[data-mt="board"] #tabs,body.mob[data-mt="board"] .strip{display:none}
-body.mob[data-mt="board"] main{padding-bottom:0}
-body.mob[data-mt="hand"] #left,body.mob[data-mt="hand"] #players{display:none}
+body.mob .ast{width:100%}
+body.mob #board{width:min(calc(100vw - 16px),720px);margin:0 auto}
+/* Plateau : plateau, puis ta zone, ta main, les adversaires */
+body.mob[data-mt="board"] #tabs,body.mob[data-mt="board"] .strip{display:none}
+/* Rivière / Contrats / Tuiles / Objectifs : un seul bloc */
+body.mob[data-mt="river"] #side,body.mob[data-mt="contracts"] #side,body.mob[data-mt="tiles"] #side,body.mob[data-mt="goals"] #side,
+body.mob[data-mt="river"] #tabs,body.mob[data-mt="contracts"] #tabs,body.mob[data-mt="tiles"] #tabs,body.mob[data-mt="goals"] #tabs,
+body.mob[data-mt="river"] #board,body.mob[data-mt="contracts"] #board,body.mob[data-mt="tiles"] #board,body.mob[data-mt="goals"] #board{display:none}
+body.mob[data-mt="river"] #stripL,body.mob[data-mt="river"] #kA{display:none}
+body.mob[data-mt="contracts"] #stripL,body.mob[data-mt="contracts"] #riverA{display:none}
+body.mob[data-mt="tiles"] #stripR,body.mob[data-mt="tiles"] #majA{display:none}
+body.mob[data-mt="goals"] #stripR,body.mob[data-mt="goals"] #tilesA{display:none}
+/* Joueurs : les zones puis les plateaux de chacun */
 body.mob[data-mt="players"] #boardWrap,body.mob[data-mt="players"] #me{display:none}
-body.mob[data-mt="market"] #side,body.mob[data-mt="market"] #tabs,body.mob[data-mt="market"] #board,body.mob[data-mt="market"] #stripL{display:none}
-body.mob[data-mt="goals"] #side,body.mob[data-mt="goals"] #tabs,body.mob[data-mt="goals"] #board,body.mob[data-mt="goals"] #stripR{display:none}
-body.mob[data-mt="board"] #bzoom{display:flex}
-#bzoom{position:fixed;right:10px;top:calc(var(--hh) + 8px);z-index:80;flex-direction:column;gap:6px}
-#bzoom button{width:40px;height:40px;border-radius:50%;background:rgba(20,10,22,.85);border:1px solid var(--gold);color:var(--gold2);font:700 22px/1 'Josefin Sans',sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+body.mob[data-mt="players"] #side{order:-1}
 body.mob #mtabs{display:flex;position:fixed;left:0;right:0;bottom:0;height:var(--tbh);padding-bottom:env(safe-area-inset-bottom,0px);background:#140a16;border-top:1px solid var(--line);z-index:93}
-#mtabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:var(--mute);font:600 11px 'Josefin Sans',sans-serif;position:relative;padding:4px 0}
+#mtabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:var(--mute);font:600 10.5px 'Josefin Sans',sans-serif;position:relative;padding:4px 0}
 #mtabs button img{height:26px;width:auto;max-width:34px;object-fit:contain;border-radius:4px;opacity:.75}
 #mtabs button.on{color:var(--gold2)}
 #mtabs button.on img{opacity:1;filter:drop-shadow(0 0 5px rgba(241,212,140,.6))}
@@ -299,6 +302,14 @@ body.mob #hand{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 body.mob #majA{display:grid;grid-template-columns:1fr 2fr;gap:0 8px;align-items:start}
 body.mob #majA h4{grid-column:1/-1}
 body.mob #majA .mbox .agrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.mob #majA .mbox:first-of-type .agrid{grid-template-columns:1fr}
+body.mob img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+body.mob #app{-webkit-user-select:none;user-select:none}
+body.mob #me .keepmaj{margin-bottom:10px}
+body.mob #me,body.mob #mypl,body.mob #board{scroll-margin-top:calc(var(--hh) + 6px)}
+body.mob #me .keepmaj .mbox .agrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.mob #me .keepmaj{display:grid;grid-template-columns:1fr 2fr;gap:0 8px;align-items:start}
+body.mob #me .keepmaj h4{grid-column:1/-1;margin:0 0 2px}
 body.mob #tilesA .agrid{grid-template-columns:repeat(4,minmax(0,1fr))}
 body.mob #kA .agrid{grid-template-columns:repeat(3,minmax(0,1fr))}
 body.mob .pill.msel{box-shadow:0 0 0 3px #fff,0 0 18px 6px rgba(255,255,255,.8)!important;background:rgba(255,255,255,.25)}
@@ -315,15 +326,14 @@ body.mob #mtabs{top:var(--hh);bottom:0;right:auto;width:var(--tbw);height:auto;f
 body.mob #mtabs button.on::before{top:22%;bottom:22%;left:0;right:auto;width:3px;height:auto;border-radius:0 3px 3px 0}
 body.mob #prompt{top:var(--hh);bottom:0;left:auto;right:0;width:var(--pw);max-height:none;border-top:0;border-left:2px solid var(--gold);box-shadow:-8px 0 20px rgba(0,0,0,.5)}
 body.mob main{margin-left:var(--tbw);margin-right:var(--pw);padding-bottom:12px}
-body.mob[data-mt="board"] #boardWrap{--bfit:min(calc(100vw - var(--tbw) - var(--pw) - 8px),calc(100dvh - var(--hh) - 8px));height:calc(100dvh - var(--hh))}
-body.mob #bzoom{right:calc(var(--pw) + 10px)}
+body.mob #board{width:min(calc(100vw - var(--tbw) - var(--pw) - 16px),calc(100dvh - var(--hh) - 12px))}
 }
 
 </style>
 <div id="lobby" hidden></div>
 <div id="app" hidden>
-  <nav id="mtabs"><button data-mt="board"><img src="img/b/board3.webp" alt="" style="border-radius:50%">Plateau</button><button data-mt="hand"><img src="img/c/back.webp" alt="">Main<span class="nb" id="mtHand">0</span></button><button data-mt="players"><img id="mtPl" src="img/m/em1_e85aa8.webp" alt="">Joueurs</button><button data-mt="market"><img src="img/i/refresh.webp" alt="">Rivière</button><button data-mt="goals"><img src="img/c/PERM.webp" alt="">Objectifs</button></nav>
-  <div id="bzoom"><button id="bzIn" aria-label="Zoomer">+</button><button id="bzOut" aria-label="Dézoomer">−</button></div>
+  <nav id="mtabs"><button data-mt="board"><img src="img/b/board3.webp" alt="" style="border-radius:50%">Plateau</button><button data-mt="river"><img src="img/c/back.webp" alt="">Rivière</button><button data-mt="contracts"><img src="img/t/C1-0.webp" alt="">Contrats</button><button data-mt="tiles"><img src="img/i/tilei.webp" alt="">Tuiles</button><button data-mt="players"><img id="mtPl" src="img/m/em1_e85aa8.webp" alt="">Joueurs</button><button data-mt="goals"><img src="img/c/PERM.webp" alt="">Objectifs</button></nav>
+
   <div id="top">
   <header>
     <img src="img/b/logo.webp" alt="">
