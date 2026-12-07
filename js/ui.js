@@ -8,6 +8,27 @@ let E = null, G = null, ME = 0, SPEED = 700, pending = null, lastSpace = null;
 const settings = { n: 3, color: PCOLORS[0].c, name: 'Rémi' };
 
 // ---------- menu ----------
+// ---------- sauvegarde locale de la partie contre l'IA (reprise même après avoir quitté l'application) ----------
+const SAVE_KEY = 'itheria.save';
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 && s.G && !s.G.over ? s : null; } catch (e) { return null; } }
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
+function resumeBox() {
+  const el = $('#mResume'), s = loadSave(); if (!el) return;
+  if (!s) { el.innerHTML = ''; return; }
+  const me = s.G.players[s.me || 0], d = new Date(s.t);
+  el.innerHTML = `<div class="rs"><div><b>Partie en cours</b> — manche ${ROMAN[s.G.round] || s.G.round}, ${s.G.players.filter(q => !q.automa).length} joueurs<br><small>${esc(me.name)} · ${me.vp} PV · sauvegardée le ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small></div><button class="go2" id="mRes">Reprendre</button><button class="del" id="mDel">Supprimer</button></div>`;
+  $('#mRes').onclick = () => resumeGame(s);
+  $('#mDel').onclick = () => { clearSave(); resumeBox(); };
+}
+function resumeGame(s) {
+  G = s.G; ME = s.me || 0; if (s.speed) SPEED = s.speed;
+  E = new Engine(G, io);
+  $('#menu').hidden = true; $('#app').hidden = false;
+  prevKeys = null; prevHand = null; pending = null;
+  render();
+  toast('Partie reprise au début du dernier tour joué.');
+  E.run().catch(err => { console.error(err); setPrompt(`<div class="t">Erreur : ${esc(err.message)}</div>`); });
+}
 function initMenu() {
   const cw = $('#mCol');
   cw.innerHTML = PCOLORS.map((c, i) => `<button class="sw${i === 0 ? ' on' : ''}" data-c="${c.c}" title="${c.name}" style="background:${c.c}"></button>`).join('');
@@ -16,6 +37,7 @@ function initMenu() {
   $('#mSpd').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; SPEED = +b.dataset.s; $('#mSpd').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
   try { const n = localStorage.getItem('itheria.name'); if (n) $('#mName').value = n; } catch (e) { }
   $('#mGo').onclick = () => start();
+  resumeBox();
   $('#mTuto').onclick = () => start({ tuto: 1 });
   $('#mAid').onclick = () => $('#bAid').click();
   $('#mCards').onclick = catalog;
@@ -171,7 +193,8 @@ const io = {
   async onPhase(ph) { render(); if (FAST()) return; setPrompt(`<div class="who">Manche ${ROMAN[G.round]} — ${PHASE_NAME[ph]}</div><div class="ticker" id="tick"></div>`); renderTicker(); await sleep(Math.min(900, SPEED + 200)); if (TUTO) await tutoPhase(ph); },
   refresh() { render(); },
   onCardPlayed() { },
-  onEnd(res) { render(); endModal(res); if (TUTO) setTimeout(() => coach(TUTO_STEPS.end), 600); },
+  onEnd(res) { if (!window.NETG && !TUTO) clearSave(); render(); endModal(res); if (TUTO) setTimeout(() => coach(TUTO_STEPS.end), 600); },
+  onSave(g) { if (window.NETG || TUTO) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, t: Date.now(), me: ME, speed: SPEED, G: g })); } catch (e) { } },
 };
 const ticker = [];
 function renderTicker() { const t = $('#tick'); if (t) t.innerHTML = ticker.map(m => `<div>${esc(m)}</div>`).join(''); }
@@ -1172,7 +1195,7 @@ function majInfo(m, rd, x, big, z) {
 function modal(html) { const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = `<div class="in"><button class="x">Fermer</button>${html}</div>`; m.onclick = ev => { if (ev.target === m || ev.target.classList.contains('x')) m.remove(); }; document.body.appendChild(m); return m; }
 $('#bAid').onclick = () => modal(`<h2>Aide de jeu</h2><div class="aid"><img src="img/b/aid1.webp" alt=""><img src="img/b/aid2.webp" alt=""></div><h3>Pistes d'influence</h3><p>${FACS.map(f => `<b style="color:${FAC_COL[f]}">${FAC_NAME[f]}</b> : ${PW_LV[f][0]} → ${PW_TXT[f][0]} · ${PW_LV[f][1]} → ${PW_TXT[f][1]}`).join('<br>')}</p>`);
 $('#bLog').onclick = () => { let cur = 0; modal(`<h2>Journal</h2><div class="log">${G.log.map(l => { const hd = l.r !== cur ? `<div class="h">Manche ${ROMAN[l.r]}</div>` : ''; cur = l.r; return hd + `<div>${esc(l.m)}</div>`; }).join('')}</div>`); };
-$('#bMenu').onclick = () => { const m = modal(`<h2>Menu</h2><p>Quitter la partie en cours ?</p><button class="big" id="quit">Retour au menu principal</button>`); m.querySelector('#quit').onclick = () => { if (window.NETG && window.NETAPI) { m.remove(); window.NETAPI.quit(); window.NETAPI.netStart(); } else location.reload(); }; };
+$('#bMenu').onclick = () => { const m = modal(`<h2>Menu</h2><p>Quitter la partie en cours ?${window.NETG || TUTO ? '' : ' Elle est sauvegardée : tu pourras la reprendre depuis le menu, même après avoir fermé l\u2019application.'}</p><button class="big" id="quit">Retour au menu principal</button>`); m.querySelector('#quit').onclick = () => { if (window.NETG && window.NETAPI) { m.remove(); window.NETAPI.quit(); window.NETAPI.netStart(); } else location.reload(); }; };
 $('#side').addEventListener('click', ev => {
   if (ev.target.closest('.pick')) return;
   const el = ev.target.closest('.pls .pl'); if (!el) return; const q = G.players[+el.dataset.p]; if (q.automa) return;

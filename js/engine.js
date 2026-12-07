@@ -87,6 +87,7 @@ class Engine {
     return v;
   }
   // retour arrière : un joueur humain peut refaire son tour tant qu'il n'a rien pioché (information cachée)
+  save() { if (!this.sim && this.io && this.io.onSave) this.io.onSave(this.G); }
   canUndo(p) { return !!(this.undoSnap && this.undoSnap.p === p.i && !this.G._drew && !this.sim); }
   undoDirty() { return !!(this.undoSnap && this.G.log.length !== this.undoSnap.logLen); }
   restoreSnap(snap) {
@@ -904,13 +905,13 @@ class Engine {
     if (G.automa) { const h = [G.first, 1 - G.first]; const a = 2; if (G.round === 1) return [h[0], h[1], a]; if (G.round === 2) return [h[0], a, h[1]]; return [a, h[0], h[1]]; }
     const o = []; for (let i = 0; i < G.n; i++) o.push((G.first + i) % G.n); return o;
   }
-  async phaseActions() {
+  async phaseActions(from) {
     const G = this.G;
-    G.order = this.turnOrder();
-    for (const p of this.P) { p.passed = false; p.em = 7; }
-    let idx = 0, guard = 0;
+    if (from == null) { G.order = this.turnOrder(); for (const p of this.P) { p.passed = false; p.em = 7; } }
+    let idx = from || 0, guard = 0;
     while (this.P.some(p => !p.passed) && guard++ < 1000) {
       const p = this.P[G.order[idx % G.order.length]];
+      if (!p.passed) { G.rs.act = idx; this.save(); } // point de sauvegarde : début de chaque tour
       idx++;
       if (p.passed) continue;
       G.cur = p.i;
@@ -1074,15 +1075,24 @@ class Engine {
       }
       G.phase = 'start';
     }
+    let rs = G.rs || null; // reprise d'une partie sauvegardée : on repart de la phase (et du tour) enregistrés
     for (; G.round <= 3; G.round++) {
-      if (G.nextLaw) { G.law = G.nextLaw; G.nextLaw = null; this.log(`Loi en vigueur : « ${LAWS[G.law].name} ».`); }
-      this.refillContracts();
-      for (const ph of ROUND_PHASES[G.round]) {
-        G.phase = ph;
+      if (!rs) {
+        if (G.nextLaw) { G.law = G.nextLaw; G.nextLaw = null; this.log(`Loi en vigueur : « ${LAWS[G.law].name} ».`); }
+        this.refillContracts();
+      }
+      const phs = ROUND_PHASES[G.round];
+      for (let pi = 0; pi < phs.length; pi++) {
+        const ph = phs[pi];
+        if (rs && pi < rs.pi) continue;
+        const actFrom = rs && pi === rs.pi && ph === 'actions' && rs.act != null ? rs.act : null;
+        rs = null;
+        G.phase = ph; G.rs = { pi, act: null };
+        if (actFrom == null) this.save();
         if (this.io && this.io.onPhase && !this.sim) await this.io.onPhase(ph);
         this.log(`— Manche ${ROMAN[G.round]} : phase ${PHASE_NAME[ph]} —`);
         const vp0 = this.P.map(q => q.vp);
-        if (ph === 'actions') await this.phaseActions();
+        if (ph === 'actions') await this.phaseActions(actFrom);
         if (ph === 'domination') await this.phaseDomination();
         if (ph === 'loi') await this.phaseLoi();
         if (ph === 'soutien') await this.phaseSoutien();
@@ -1093,6 +1103,7 @@ class Engine {
         if (this.io && this.io.refresh && !this.sim) this.io.refresh();
       }
       if (G.round === 3) break;
+      G.rs = null;
     }
     if (this.law('ORF5')) for (const p of this.humans()) { const n = p.ktr.filter(Boolean).length; p.vp -= n; }
     G.over = true; G.phase = 'fin';
