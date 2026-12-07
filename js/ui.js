@@ -588,7 +588,7 @@ function stageRect() {
   if (MOB()) { // sous le plateau (onglet Plateau), par-dessus ta main
     const top = $('#top').getBoundingClientRect().bottom + 6, land = innerWidth > innerHeight;
     const pr = $('#prompt').getBoundingClientRect(), right = land ? pr.left : innerWidth;
-    const w = Math.min(right * .72, 300, land ? (innerHeight - top - 8) / 1.4 : 999);
+    const w = Math.min(right * .72, 300, land ? (innerHeight - top - 8) / 1.4 : 999) * 0.6; // 40 % plus petite que la taille de base
     const bb = mobTab === 'board' && !land ? $('#board').getBoundingClientRect() : null;
     const y = bb && bb.width ? Math.max(top, bb.bottom + 6) : top;
     return { x: (right - w) / 2, y, w };
