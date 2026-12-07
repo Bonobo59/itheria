@@ -222,7 +222,7 @@ function showPrompt() {
   }
   if (q.k === 'seat') return showSeat(p, q);
   if (q.k === 'pick' && q.sp && E.spaces()[q.sp]) { // choix sur une case double : un bouton = l'icône recadrée du plateau
-    const sp = E.spaces()[q.sp], [x, y, w, hh] = sp.bb, img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + '.webp';
+    const sp = E.spaces()[q.sp], [x, y, w, hh] = sp.bb, img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + (MOB() ? '_m' : '') + '.webp';
     const W = 74, sz = hh * 0.9, cxs = q.n === 2 ? [0.55, 0.86] : q.o.map((o, i) => 0.45 + (i + 0.5) * 0.5 / q.o.length);
     const crop = i => { const cx = x + w * cxs[i], cy = y + hh / 2, k = W / sz; return `width:${W}px;height:${W}px;background-image:url(${img});background-size:${S * k}px ${S * k}px;background-position:${-(cx - sz / 2 - OFF()[0]) * k}px ${-(cy - sz / 2 - OFF()[1]) * k}px`; };
     setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)}</div><div class="opts">${q.o.map((o, i) => `<button class="opt cropb" data-i="${i}" title="${esc(o.l)}"><span class="crp" style="${crop(i)}"></span><small>${esc(o.l)}</small></button>`).join('')}</div>`);
@@ -471,7 +471,7 @@ const mimg = (k, c) => `img/m/${k}_${c.slice(1)}.webp`;
 function renderBoard() {
   if (!G) return;
   const b = $('#board');
-  const img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + '.webp';
+  const img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + (MOB() ? '_m' : '') + '.webp';
   b.style.backgroundImage = `url(${img})`;
   const sps = E.spaces();
   let h = zoneHL ? `<svg class="zhl" viewBox="0 0 1200 1200">${zoneHL}</svg>` : ''; // zone décomptée : sous les pions
@@ -633,7 +633,7 @@ io.onCardEnd = async (p) => {
   render();
   await sleep(350 * spd());
   const r = stage.getBoundingClientRect();
-  const dst = document.querySelector(`#tabs .tb`) && p.i === ME ? $('#tabs .tb') : document.querySelector(`#side .pl[data-p="${p.i}"]`);
+  const dst = !MOB() && document.querySelector(`#tabs .tb`) && p.i === ME ? $('#tabs .tb') : document.querySelector(`#side .pl[data-p="${p.i}"]`);
   if (dst && !RM()) { const d = dst.getBoundingClientRect(); await stage.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left + d.width / 2 - r.left - r.width / 2}px,${d.top + 20 - r.top - r.height / 2}px) scale(.12)`, opacity: 0 }], { duration: 600 * spd(), easing: 'ease-in' }).finished; }
   stage.style.display = 'none'; stage.style.visibility = 'visible';
 };
@@ -659,6 +659,7 @@ io.onContract = async (p, id) => {
 // validation d'un contrat : il quitte la zone du joueur, s'affiche au centre, puis repart vers les contrats validés
 const kvEl = document.createElement('img'); kvEl.className = 'flycard kvst'; kvEl.alt = ''; kvEl.style.display = 'none'; document.body.appendChild(kvEl);
 function kvSrc(p, slot) {
+  if (MOB()) return document.querySelector(`#side .pl[data-p="${p.i}"] [data-kv="${slot}"]`) || document.querySelector(`#side .pl[data-p="${p.i}"]`);
   return document.querySelector(`#tabs .tb[data-p="${p.i}"] [data-kv="${slot}"] img`) || document.querySelector(`#side .pl[data-p="${p.i}"]`);
 }
 io.onKVal = async (p, id, slot) => {
@@ -676,7 +677,7 @@ io.onKVal = async (p, id, slot) => {
 io.onKValEnd = async (p) => {
   if (FAST()) { kvEl.style.display = 'none'; return; }
   render(); await sleep(250 * spd());
-  const dst = document.querySelector(`#tabs .tb[data-p="${p.i}"]`) || document.querySelector(`#side .pl[data-p="${p.i}"]`);
+  const dst = (!MOB() && document.querySelector(`#tabs .tb[data-p="${p.i}"]`)) || document.querySelector(`#side .pl[data-p="${p.i}"]`);
   if (dst && !RM()) { const r = kvEl.getBoundingClientRect(), d = dst.getBoundingClientRect(); await kvEl.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left + d.width / 2 - r.left - r.width / 2}px,${d.top + 30 - r.top - r.height / 2}px) scale(.15)`, opacity: 0 }], { duration: 550 * spd(), easing: 'ease-in' }).finished; }
   kvEl.style.display = 'none';
 };
@@ -926,7 +927,7 @@ function render() {
   }
   // plateaux des joueurs sous la carte
   const order = [me].concat(G.players.filter(q => q !== me && !q.automa));
-  $('#tabs').innerHTML = order.map(q => `<div class="tb" data-p="${q.i}" style="--pc:${q.color}"><h3>${esc(q.name)}${q === me ? ' (vous)' : ''}</h3>${tableau(q)}</div>`).join('');
+  if (!MOB() || mobTab === 'players') $('#tabs').innerHTML = order.map(q => `<div class="tb" data-p="${q.i}" style="--pc:${q.color}"><h3>${esc(q.name)}${q === me ? ' (vous)' : ''}</h3>${tableau(q)}</div>`).join('');
   renderAssets(me); appearNew(); mobAuto(); mobBadges();
   if (pending && pending.q.k !== 'turn') { /* garder le prompt */ }
 }
@@ -1228,6 +1229,7 @@ function mobSetTab(t, quiet) {
   mobTab = t; document.body.dataset.mt = t;
   document.querySelectorAll('#mtabs button').forEach(b => b.classList.toggle('on', b.dataset.mt === t));
   if (!quiet) { window.scrollTo(0, 0); hideZoom(); }
+  if (t === 'players' && G) render(); // les plateaux des joueurs ne sont dessinés que dans cet onglet (téléphone)
 }
 // panneau qui contient un élément (pour afficher le bon onglet, ou viser son bouton quand il est caché)
 function mobPanelOf(el) {

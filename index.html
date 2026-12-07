@@ -320,6 +320,12 @@ body.mob .modal .in{width:96vw!important;max-width:96vw!important;padding:12px!i
 body.mob #stage{z-index:91}
 body.mob .cbub{font-size:14px}
 body.mob .cbub h3{font-size:19px}
+/* téléphone : moins d'effets coûteux (ombres portées, lueurs animées) */
+body.mob #board,body.mob .pboard{filter:none}
+body.mob .mee,body.mob .seatm,body.mob .spy:not(.pickable):not(.chosen),body.mob .domr .stk img,body.mob .revm,body.mob .spa,body.mob .domh img,body.mob .plh img.av,body.mob .flogo,body.mob .emleft .eo img,body.mob .kvn img{filter:none}
+body.mob .szp,body.mob .ovs{filter:none}
+body.mob .pill.legal,body.mob .reg{animation:none}
+body.mob .flyi img,body.mob .flyi svg{filter:none}
 /* téléphone tenu à l'horizontale : onglets à gauche, bandeau d'action à droite */
 @media (orientation: landscape){
 body.mob{--tbh:0px;--tbw:66px;--pw:min(38vw,340px)}
@@ -555,14 +561,14 @@ body.mob #board{width:min(calc(100vw - var(--tbw) - var(--pw) - 16px),calc(100dv
 </div>
 <img id="zoom" alt=""><img id="zoom2" alt=""><div id="zinfo"></div>
 <div class="tip" id="tip" hidden></div>
-<script src="js/data.js?v=11"></script>
-<script src="js/engine.js?v=11"></script>
-<script src="js/ai.js?v=11"></script>
-<script src="js/ui.js?v=11"></script>
+<script src="js/data.js?v=12"></script>
+<script src="js/engine.js?v=12"></script>
+<script src="js/ai.js?v=12"></script>
+<script src="js/ui.js?v=12"></script>
 <script src="js/firebase-app-compat.js"></script>
 <script src="js/firebase-auth-compat.js"></script>
 <script src="js/firebase-database-compat.js"></script>
-<script src="js/net.js?v=11"></script>
+<script src="js/net.js?v=12"></script>
 <script>try{ if('serviceWorker' in navigator && location.protocol==='https:' && window.self===window.top && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}</script>
 </body>
 </html>
