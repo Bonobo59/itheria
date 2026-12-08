@@ -197,6 +197,7 @@ class Engine {
       await this.fx('inf', p, { f });
       const b = TRACK[f][p.inf[f]];
       if (!b) continue;
+      if (!this.sim && this.io && this.io.onTrackBonus) await this.io.onTrackBonus(p, f, p.inf[f], b === 'PW' ? PW_TXT[f][PW_LV[f].indexOf(p.inf[f])] : effLabel(b));
       if (b === 'PW') await this.trackPower(p, f, PW_LV[f].indexOf(p.inf[f]));
       else await this.gain(p, b);
     }
@@ -636,15 +637,15 @@ class Engine {
     const id = p.ktr[slot]; const k = K[id];
     if (!free && k.r === 3) for (const q of k.q) await this.payContract(p, q);
     const vis = !this.sim && this.io && this.io.onKVal && !p.automa;
-    if (vis) await this.io.onKVal(p, id, slot); // le contrat part de la zone joueur vers le centre de l'écran
+    const kel = vis ? await this.io.onKVal(p, id, slot) : null; // le contrat part de la zone joueur vers le centre de l'écran
     p.ktr[slot] = null; p.kval.push(id);
     this.log(`${p.name} valide un contrat (${CONTRACT_TXT[id]}).`, p);
-    const prevAnim = this.anim; if (vis) this.anim = { zone: 'kv', i: 0, p: p.i };
+    const prevAnim = this.anim; if (vis) this.anim = { zone: 'kv', i: 0, p: p.i, el: kel };
     await this.applyEff(p, k.g); // les gains partent du contrat vers la zone du joueur
     if (this.hasPower(p, 'autoclone')) p.robot++;
     if (this.hasPower(p, 'megadonnees')) p.gold++;
     this.anim = prevAnim;
-    if (vis && this.io.onKValEnd) await this.io.onKValEnd(p, id);
+    if (vis && this.io.onKValEnd) await this.io.onKValEnd(p, id, kel);
   }
   async validateFree(p, slackOnly) {
     const opts = [];
@@ -690,11 +691,11 @@ class Engine {
     if (p.tiles.length === 3) p.ether++;
     if (bought && this.hasPower(p, 'pile') && RT[id].cost >= 3) p.ether++;
     const vis = !this.sim && this.io && this.io.onTile && !p.automa;
-    if (vis) await this.io.onTile(p, id); // la tuile rejoint la zone du joueur…
-    const prevAnim = this.anim; if (vis) this.anim = { zone: 'tile', i: 0, p: p.i };
+    const tel = vis ? await this.io.onTile(p, id) : null; // la tuile rejoint la zone du joueur…
+    const prevAnim = this.anim; if (vis) this.anim = { zone: 'tile', i: 0, p: p.i, el: tel };
     await this.applyEff(p, RT[id].eff); // …puis ses gains en partent
     this.anim = prevAnim;
-    if (vis && this.io.onTileEnd) await this.io.onTileEnd(p, id);
+    if (vis && this.io.onTileEnd) await this.io.onTileEnd(p, id, tel);
   }
   async buyTileOptional(p, extra, txt) {
     const ids = this.buyableTiles(p, extra);

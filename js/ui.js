@@ -247,7 +247,7 @@ function showPrompt() {
   if (q.k === 'pick' && q.sp && E.spaces()[q.sp]) { // choix sur une case double : un bouton = l'icône recadrée du plateau
     const sp = E.spaces()[q.sp], [x, y, w, hh] = sp.bb, img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + (MOB() ? '_m' : '') + '.webp';
     const W = 74, sz = hh * 0.9, cxs = q.n === 2 ? [0.55, 0.86] : q.o.map((o, i) => 0.45 + (i + 0.5) * 0.5 / q.o.length);
-    const crop = i => { const cx = x + w * cxs[i], cy = y + hh / 2, k = W / sz; return `width:${W}px;height:${W}px;background-image:url(${img});background-size:${S * k}px ${S * k}px;background-position:${-(cx - sz / 2 - OFF()[0]) * k}px ${-(cy - sz / 2 - OFF()[1]) * k}px`; };
+    const crop = i => boardCrop(img, x + w * cxs[i], y + hh / 2, sz, W);
     setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)}</div><div class="opts">${q.o.map((o, i) => `<button class="opt cropb" data-i="${i}" title="${esc(o.l)}"><span class="crp" style="${crop(i)}"></span><small>${esc(o.l)}</small></button>`).join('')}</div>`);
     $('#prompt').querySelectorAll('.opt[data-i]').forEach(b => b.onclick = () => resolve(q.o[+b.dataset.i].v));
     return;
@@ -679,37 +679,50 @@ io.onContract = async (p, id) => {
   await c.animate([{ transform: 'none' }, { transform: `translate(${(a.width) * -.1}px,-30px) scale(1.25)`, offset: .25 }, { transform: `translate(${b.left + 20 - a.left}px,${b.top + 10 - a.top}px) scale(${96 / a.width})` }], { duration: 900 * spd(), easing: 'ease-in-out' }).finished;
   c.remove();
 };
-// validation d'un contrat : il quitte la zone du joueur, s'affiche au centre, puis repart vers les contrats validés
-const kvEl = document.createElement('img'); kvEl.className = 'flycard kvst'; kvEl.alt = ''; kvEl.style.display = 'none'; document.body.appendChild(kvEl);
+// recadrage d'un morceau du plateau (style CSS) : centre (cx, cy) et taille sz en unités du plateau, affiché en W px
+function boardCrop(img, cx, cy, sz, W) { const k = W / sz; return `width:${W}px;height:${W}px;background-image:url(${img});background-size:${S * k}px ${S * k}px;background-position:${-(cx - sz / 2 - OFF()[0]) * k}px ${-(cy - sz / 2 - OFF()[1]) * k}px`; }
+// bonus d'une piste d'influence : la case du bonus, recadrée du plateau, s'affiche dans le bandeau
+io.onTrackBonus = async (p, f, pos, label) => {
+  if (FAST()) return;
+  const img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + (MOB() ? '_m' : '') + '.webp';
+  const [x, y] = polar(BOARD.infX[f][pos], 1062);
+  setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="tbon"><span class="crp" style="${boardCrop(img, x, y, 140, 78)}"></span><div>${facLogo(f)}<b>Bonus de la piste ${esc(FAC_NAME[f])}</b> (case ${pos})<br>${esc(label)}</div></div>`);
+  const b = $('#board').getBoundingClientRect();
+  if (b.width && !RM()) { const hx = b.left + (x - OFF()[0]) / S * b.width, hy = b.top + (y - OFF()[1]) / S * b.height; const d = document.createElement('div'); d.className = 'halo'; Object.assign(d.style, { left: hx + scrollX + 'px', top: hy + scrollY + 'px' }); document.body.appendChild(d); setTimeout(() => d.remove(), 900); }
+  await sleep((p.i === ME ? 1300 : 900) * spd());
+};
+// validation d'un contrat / tuile Révolte : chacun a sa propre image volante (deux animations imbriquées ne se gênent plus)
+const mkFly = () => { const el = document.createElement('img'); el.className = 'flycard'; el.alt = ''; el.style.display = 'none'; document.body.appendChild(el); return el; };
 function kvSrc(p, slot) {
   if (MOB()) return document.querySelector(`#side .pl[data-p="${p.i}"] [data-kv="${slot}"]`) || document.querySelector(`#side .pl[data-p="${p.i}"]`);
   return document.querySelector(`#tabs .tb[data-p="${p.i}"] [data-kv="${slot}"] img`) || document.querySelector(`#side .pl[data-p="${p.i}"]`);
 }
 io.onKVal = async (p, id, slot) => {
-  if (FAST()) return;
-  const src = kvSrc(p, slot), w = Math.min(230, innerWidth * 0.3), h = w * 200 / 162;
+  if (FAST()) return null;
+  const kvEl = mkFly(), src = kvSrc(p, slot), w = Math.min(230, innerWidth * 0.3), h = w * 200 / 162;
   const tx = innerWidth / 2 - w / 2, ty = Math.max(70, innerHeight / 2 - h / 2);
-  kvEl.src = `img/t/${id}.webp`; Object.assign(kvEl.style, { display: 'block', position: 'fixed', left: tx + 'px', top: ty + 'px', width: w + 'px' });
+  kvEl.classList.add('kvst'); kvEl.src = `img/t/${id}.webp`; Object.assign(kvEl.style, { display: 'block', position: 'fixed', left: tx + 'px', top: ty + 'px', width: w + 'px' });
   if (src && !RM()) {
     const a = src.getBoundingClientRect(); src.style.visibility = 'hidden';
     await kvEl.animate([{ transform: `translate(${a.left - tx}px,${a.top - ty}px) scale(${a.width / w})` }, { transform: 'translate(0,0) scale(1.08)', offset: .8 }, { transform: 'none' }], { duration: 750 * spd(), easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
   }
   floatText(innerWidth / 2, ty - 6, 'Contrat validé !', '#ffe08a');
   await sleep(350 * spd());
+  return kvEl;
 };
-io.onKValEnd = async (p) => {
-  if (FAST()) { kvEl.style.display = 'none'; return; }
+io.onKValEnd = async (p, id, kvEl) => {
+  if (!kvEl) return;
+  if (FAST()) { kvEl.remove(); return; }
   render(); await sleep(250 * spd());
   const dst = (!MOB() && document.querySelector(`#tabs .tb[data-p="${p.i}"]`)) || document.querySelector(`#side .pl[data-p="${p.i}"]`);
   if (dst && !RM()) { const r = kvEl.getBoundingClientRect(), d = dst.getBoundingClientRect(); await kvEl.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left + d.width / 2 - r.left - r.width / 2}px,${d.top + 30 - r.top - r.height / 2}px) scale(.15)`, opacity: 0 }], { duration: 550 * spd(), easing: 'ease-in' }).finished; }
-  kvEl.style.display = 'none';
+  kvEl.remove();
 };
-// tuile Révolte : elle vole jusqu'à la zone du joueur, puis ses gains en partent
-const tlEl = document.createElement('img'); tlEl.className = 'flycard'; tlEl.alt = ''; tlEl.style.display = 'none'; document.body.appendChild(tlEl);
 io.onTile = async (p, id) => {
-  if (FAST()) return;
+  if (FAST()) return null;
   const src = document.querySelector(`#tilesA img[data-tile="${id}"]`), pl = document.querySelector(`#side .pl[data-p="${p.i}"]`);
-  if (!pl) return;
+  if (!pl) return null;
+  const tlEl = mkFly();
   const d = pl.getBoundingClientRect(), w = 78, tx = d.left + d.width / 2 - w / 2, ty = Math.min(innerHeight - w * 1.4 - 8, Math.max(70, d.top + d.height / 2 - w * .7));
   tlEl.src = `img/t/${id}.webp`; Object.assign(tlEl.style, { display: 'block', position: 'fixed', left: tx + 'px', top: ty + 'px', width: w + 'px' });
   if (src && !RM()) {
@@ -717,10 +730,12 @@ io.onTile = async (p, id) => {
     await tlEl.animate([{ transform: `translate(${a.left - tx}px,${a.top - ty}px) scale(${a.width / w})` }, { transform: 'translate(0,0) scale(1.15)', offset: .8 }, { transform: 'none' }], { duration: 700 * spd(), easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
   }
   await sleep(200 * spd());
+  return tlEl;
 };
-io.onTileEnd = async () => {
-  if (!FAST() && !RM() && tlEl.style.display === 'block') await tlEl.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.5)' }], { duration: 300 }).finished;
-  tlEl.style.display = 'none'; render();
+io.onTileEnd = async (p, id, tlEl) => {
+  if (!tlEl) return;
+  if (!FAST() && !RM()) await tlEl.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.5)' }], { duration: 300 }).finished;
+  tlEl.remove(); render();
 };
 // paiement : l'or (puis l'éther et les robots) part un par un de la réserve du joueur vers la carte
 function flyTo(html, from, to, size) {
@@ -783,10 +798,11 @@ function fxOrigin(anim) {
   if (anim.zone === 'maj') { const el = document.querySelector(`#majA img[data-maj="${anim.m}"]`); if (el) { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; } }
   if (anim.zone === 'dom') { const pts = DOM_POLY[anim.f], b = $('#board').getBoundingClientRect(); return [b.left + pts.reduce((a, q) => a + q[0], 0) / pts.length / 1200 * b.width, b.top + pts.reduce((a, q) => a + q[1], 0) / pts.length / 1200 * b.height]; }
   if (anim.zone === 'reg') { const [x0, y0, x1, y1] = regBox(anim.r), b = $('#board').getBoundingClientRect(); return [b.left + (x0 + x1) / 2400 * b.width, b.top + (y0 + y1) / 2400 * b.height]; }
-  if (anim.zone === 'tile') { const r = tlEl.getBoundingClientRect(); if (r.width) return [r.left + r.width / 2, r.top + r.height * 0.55]; }
-  if (anim.zone === 'kv') { const r = kvEl.getBoundingClientRect(); if (r.width) return [r.left + r.width / 2, r.top + r.height * 0.62]; }
+  if ((anim.zone === 'tile' || anim.zone === 'kv') && anim.el) { const r = anim.el.getBoundingClientRect(); if (r.width) return [r.left + r.width / 2, r.top + r.height * (anim.zone === 'kv' ? .62 : .55)]; }
   if (anim.zone === 'space') { const sp = E.spaces()[anim.space]; if (sp && sp.bb) return boardPt(sp.bb[0] + sp.bb[2] / 2, sp.bb[1] + sp.bb[3] / 2); }
-  const r = stage.querySelector('img').getBoundingClientRect(), c = C[anim.card];
+  const si = stage.querySelector('img'), c = C[anim.card];
+  if (!si || !c || stage.style.display !== 'block') { const b = $('#board').getBoundingClientRect(); return [b.left + b.width / 2, b.top + Math.min(b.height, innerHeight - b.top) / 2]; } // repli : centre du plateau
+  const r = si.getBoundingClientRect();
   let fx, fy;
   if (anim.zone === 'boost') { fx = .55 + (anim.i % 3) * .14; fy = .9; }
   else if (c.kind === 'F') { fx = .3 + (anim.i % 4) * .16; fy = .74; }
