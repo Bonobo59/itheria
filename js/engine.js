@@ -497,7 +497,7 @@ class Engine {
       if (nth === 2 && this.hasPower(p, 'radio')) await this.infAny(p, 'ANY');
       if (nth === 2 && this.hasPower(p, 'logiciel')) await this.placeSeat(p, z);
       if (this.hasPower(p, 'espionRob') && (nth === 2 || (p.secLv >= 2 && nth >= 2 && nth <= 4))) await this.takePublicContract(p);
-      if (this.law('INS4')) { if (wasEmpty) p.rev = Math.min(6, p.rev + 1); else await this.moveEnemySpy(p, z); }
+      await this.spyLanded(p, z, wasEmpty);
       return z;
     }
     if (this.law('INV16')) return;
@@ -509,8 +509,16 @@ class Engine {
     const v = await this.choose(p, { k: 'spyMove', t: 'Tous vos espions sont posés : vous pouvez en déplacer un', o: opts, opt: true, none: 'Ne pas déplacer' });
     if (!v) return;
     if (!this.sim && this.io && this.io.onSpyMove) await this.io.onSpyMove(p.i, v[0], v[1]);
+    const wasEmpty = G.spies[v[1]].length === 0;
     G.spies[v[0]].splice(G.spies[v[0]].indexOf(p.i), 1); G.spies[v[1]].push(p.i);
     this.log(`${p.name} déplace un espion vers les ${FAC_NAME[v[1]]}.`, p);
+    await this.spyLanded(p, v[1], wasEmpty);
+  }
+  // loi « Cellules clandestines » : un espion posé (ou déplacé) sur une zone vide rapporte 1 révolte ; sur une zone occupée, on peut déplacer un espion adverse
+  async spyLanded(p, z, wasEmpty, noMove) {
+    if (!this.law('INS4') || p.automa) return;
+    if (wasEmpty) { await this.gain(p, 'rev1'); this.log(`${p.name} gagne 1 révolte (Cellules clandestines).`, p); }
+    else if (!noMove) await this.moveEnemySpy(p, z);
   }
   async moveEnemySpy(p, onlyFrom) {
     if (this.law('INV16')) return;
@@ -1166,7 +1174,9 @@ const SPECIALS = {
   async reco(e, p) {
     const f = await e.choose(p, { k: 'spyZone', t: 'Reconnaissance : choisissez une faction', o: ['SCI', 'ORF', 'INS'].map(z => ({ l: FAC_NAME[z], v: z, f: z })) });
     await e.infUp(p, f, 1);
+    const wasEmpty = e.G.spies[f].length === 0;
     if (e.spiesOn(p) < e.spMax(p)) { e.G.spies[f].push(p.i); } else if (!e.law('INV16')) { const from = ['SCI', 'ORF', 'INS'].find(z => z !== f && e.spiesAt(p, z)); if (from) { e.G.spies[from].splice(e.G.spies[from].indexOf(p.i), 1); e.G.spies[f].push(p.i); } }
+    if (e.G.spies[f].includes(p.i)) await e.spyLanded(p, f, wasEmpty, true);
     await e.moveEnemySpy(p, f);
   },
   async recruteurs(e, p) { const a = e.badgeCount(p, 'pers'); if (a) await e.incUp(p, a >= 2 ? 4 : 2); },
@@ -1252,8 +1262,10 @@ const SPECIALS = {
   async agentDouble(e, p) {
     const opts = []; for (const z of ['SCI', 'ORF', 'INS']) for (const q of e.opp(p)) if (e.G.spies[z].includes(q.i)) opts.push({ l: `${FAC_NAME[z]} — voler 2 or à ${q.name}`, v: [z, q.i] });
     const v = await e.choose(p, { k: 'pick', t: 'Agent double', o: opts }); if (!v) return;
+    const before = e.spiesAt(p, v[0]);
     if (e.spiesOn(p) < e.spMax(p)) e.G.spies[v[0]].push(p.i);
     else if (!e.law('INV16')) { const from = ['SCI', 'ORF', 'INS'].find(z => z !== v[0] && e.spiesAt(p, z)); if (from) { e.G.spies[from].splice(e.G.spies[from].indexOf(p.i), 1); e.G.spies[v[0]].push(p.i); } }
+    if (e.spiesAt(p, v[0]) > before) await e.spyLanded(p, v[0], false);
     const q = e.P[v[1]]; const g = Math.min(2, q.gold); q.gold -= g; p.gold += g;
   },
   async _psycho(e, p) {
@@ -1270,7 +1282,9 @@ const SPECIALS = {
     for (const a of zones) if (e.spiesAt(p, a)) for (const b of zones) if (b !== a) mo.push({ l: `${FAC_NAME[a]} → ${FAC_NAME[b]}`, v: [a, b] });
     const m = await e.choose(p, { k: 'spyMove', t: 'Déplacez un espion', o: mo, opt: true, none: 'Ne pas déplacer' }); if (!m) return;
     if (!e.sim && e.io && e.io.onSpyMove) await e.io.onSpyMove(p.i, m[0], m[1]);
+    const wasEmpty = e.G.spies[m[1]].length === 0;
     e.G.spies[m[0]].splice(e.G.spies[m[0]].indexOf(p.i), 1); e.G.spies[m[1]].push(p.i);
+    await e.spyLanded(p, m[1], wasEmpty);
   },
 };
 async function mostBadge(e, p, b) { const mine = e.badgeCount(p, b); if (e.opp(p).every(q => q.automa || e.badgeCount(q, b) <= mine)) await e.placeSeat(p, b); }
