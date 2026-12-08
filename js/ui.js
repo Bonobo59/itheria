@@ -427,7 +427,7 @@ function showTurn(p) {
   legalMap = {};
   for (const m of pl) { (legalMap[m.k] = legalMap[m.k] || []).push(m); }
   const pers = E.personalOptions(p), free = E.freeActions(p);
-  let h = `<div class="who" style="color:${p.color}">À vous, ${esc(p.name)}</div><div class="t">Cliquez une case brillante du plateau pour y poser ${p.em ? 'vos émissaires (' + p.em + ' restants)' : '…'}${pers.length ? ', ou faites une action personnelle : tuile Révolte en surbrillance ou contrat réalisé dans votre zone' : ''}.</div>`;
+  let h = `<div class="who" style="color:${p.color}">À vous, ${esc(p.name)}</div><div class="t">${p.em ? (pers.length ? 'Posez un émissaire ou faites une action personnelle.' : 'Posez un émissaire.') : (pers.length ? 'Faites une action personnelle ou passez.' : 'Plus d\u2019émissaire : passez.')}</div>`;
   h += `<div class="opts tbar">`;
   if (p.hand.length) h += `<button class="tbtn tb-sell" id="oSell">Vendre des cartes <small>1 or / carte</small></button>`;
   free.forEach((a, i) => { h += `<button class="tbtn tb-free" data-f="${i}">${esc(a.l)}</button>`; });
@@ -748,6 +748,7 @@ function flyTo(html, from, to, size) {
   return d.animate([{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.3)', opacity: 1, offset: .2 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.8)`, opacity: .9 }], { duration: 700 * spd(), easing: 'ease-in-out' }).finished.then(() => d.remove());
 }
 function chipAdd(el, d) { const t = [...el.childNodes].reverse().find(n => n.nodeType === 3 && /\d/.test(n.textContent)); if (t) t.textContent = Math.max(0, parseInt(t.textContent, 10) + d); }
+io.onSeatDone = async () => { if (FAST()) return; render(); await sleep(450 * spd()); };
 io.onPay = async (p, pl) => {
   if (FAST() || RM()) return;
   const bb = $('#board').getBoundingClientRect(), to = [bb.left + bb.width / 2, bb.top + Math.min(bb.height, innerHeight - bb.top) / 2];
@@ -952,7 +953,7 @@ function render() {
     const q = pending.q;
     $('#me').innerHTML = `${MOB() ? `<div class="keepmaj">${$('#majA').innerHTML}</div>` : ''}<h3>Votre main <small>main de départ : gardez 4 cartes</small></h3><div class="cards keep" id="hand">${q.o.map(o => `<div class="kc"><img src="${o.img}" data-zoom="${o.img}" data-k="${o.v}" class="${keepSel.has(o.v) ? 'sel' : ''}" alt="${esc(o.l)}">${keepSel.size === 4 && [...keepSel][3] === o.v ? '<button class="kok" id="kOk">Valider ?</button>' : ''}</div>`).join('')}</div><div class="keepbar"><span class="kcnt">${keepSel.size}/4 cartes choisies</span></div>`;
     $('#hand').onclick = ev => { const im = ev.target.closest('img[data-k]'); if (!im) return; const v = im.dataset.k; if (keepSel.has(v)) keepSel.delete(v); else if (keepSel.size < 4) keepSel.add(v); render(); };
-    if ($('#kOk')) $('#kOk').onclick = () => { if (keepSel.size !== 4) return; const v = [...keepSel]; keepSel = null; resolve(v); };
+    if ($('#kOk')) $('#kOk').onclick = () => { if (keepSel.size !== 4) return; const v = [...keepSel]; keepSel = null; resolve(v); if (MOB()) { mobSetTab('board', true); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
   } else {
   const srcRect = {}; document.querySelectorAll('#riverA img[data-river]').forEach(e => srcRect[e.dataset.river] = e.getBoundingClientRect());
   const deckEl = document.querySelector('#riverA img[data-deck]'), deckRect = deckEl && deckEl.getBoundingClientRect();
@@ -1289,7 +1290,7 @@ function mobPanelOf(el) {
   if (el.closest('#tabs')) return 'players';
   if (el.closest('#riverA')) return 'river';
   if (el.closest('#kA')) return 'contracts';
-  if (el.closest('#tilesA')) return 'tiles';
+  if (el.closest('#tilesA')) return 'contracts';
   if (el.closest('#majA')) return 'goals';
   return null;
 }
@@ -1303,7 +1304,7 @@ Element.prototype.getBoundingClientRect = function () {
   return b ? _gbcr.call(b) : r;
 };
 // onglet ouvert automatiquement quand le jeu attend un choix à un endroit précis
-const MOB_AUTO = { keep4: 'board', card: 'board', discard1: 'board', discardX: 'board', river: 'river', tile: 'tiles', seat: 'board', spyZone: 'board', spyMove: 'board', moveEnemySpy: 'board', enemySeat: 'board', enemySeatMove: 'board', seatRemove: 'board', spyRemove: 'board', validate: 'board', slot: 'board' };
+const MOB_AUTO = { keep4: 'board', card: 'board', discard1: 'board', discardX: 'board', river: 'river', tile: 'contracts', seat: 'board', spyZone: 'board', spyMove: 'board', moveEnemySpy: 'board', enemySeat: 'board', enemySeatMove: 'board', seatRemove: 'board', spyRemove: 'board', validate: 'board', slot: 'board' };
 const MOB_SCROLL = { turn: '#board', keep4: '#me', card: '#me', discard1: '#me', discardX: '#me', validate: '#mypl', slot: '#mypl' };
 function mobAuto() {
   if (!MOB() || !pending || pending.p.i !== ME) { mobLastK = null; return; }
@@ -1324,8 +1325,7 @@ function mobBadges() {
   const hot = {
     board: '#board .pill.legal, #board .reg, #board [data-szi], #board .spy.pickable, #hand img.play, .ktc.pick',
     river: '#riverA .pick, #rfB',
-    contracts: '#kA .pick',
-    tiles: '#tilesA .pick',
+    contracts: '#kA .pick, #tilesA .pick',
   };
   for (const t in hot) { const b = document.querySelector(`#mtabs button[data-mt="${t}"]`); if (b) b.classList.toggle('hot', !!(pending && pending.p.i === ME && t !== mobTab && document.querySelector(hot[t]))); }
 }

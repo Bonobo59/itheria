@@ -442,6 +442,7 @@ class Engine {
     await this.fx('seat', p, { r: t.r });
     slot.s.o = p.i; slot.s.sf = t.f;
     this.log(`${p.name} pose un siège (${FAC_NAME[t.f]}, région ${this.regionName(t.r)}).`, p);
+    if (!this.sim && this.io && this.io.onSeatDone) await this.io.onSeatDone(p); // le siège est posé et visible avant que l'influence monte
     if (!p.automa) {
       if (this.law('INV15')) await this.infAny(p, 'ANY'); else await this.infUp(p, t.f, 1);
       if ((t.r === 'INS' || t.r === 'L') && this.hasPower(p, 'ferres')) await this.incUp(p, 1);
