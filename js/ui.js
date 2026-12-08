@@ -79,7 +79,7 @@ function start(opt) {
 }
 
 // ---------- tutoriel : une vraie partie commentée, bulle par bulle ----------
-let TUTO = null;
+let TUTO = null, lastTurnP = null;
 const MYPL = () => `#side .pl[data-p="${ME}"]`;
 const TUTO_STEPS = {
   intro: [
@@ -189,7 +189,10 @@ const io = {
     return r;
   },
   onLog(msg, p) { ticker.unshift(msg); ticker.length = 4; if (!pending) renderTicker(); },
-  async onTurn(p) { render(); if (FAST()) return; if (p.ai || p.automa) { setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">réfléchit…</div><div class="ticker" id="tick"></div>`); renderTicker(); await sleep(SPEED); } },
+  async onTurn(p) {
+    render(); if (FAST()) return;
+    if (MOB() && p.i !== ME && lastTurnP === ME) { if (mobTab !== 'board') mobSetTab('board', true); window.scrollTo({ top: 0, behavior: 'smooth' }); } // les IA reprennent la main
+    lastTurnP = p.i; if (p.ai || p.automa) { setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">réfléchit…</div><div class="ticker" id="tick"></div>`); renderTicker(); await sleep(SPEED); } },
   async onPhase(ph) { render(); if (FAST()) return; setPrompt(`<div class="who">Manche ${ROMAN[G.round]} — ${PHASE_NAME[ph]}</div><div class="ticker" id="tick"></div>`); renderTicker(); await sleep(Math.min(900, SPEED + 200)); if (TUTO) await tutoPhase(ph); },
   refresh() { render(); },
   onCardPlayed() { },
@@ -213,8 +216,8 @@ function setPrompt(h) {
   if (w || t) { const d = document.createElement('div'); d.className = 'inner'; el.insertBefore(d, el.firstChild); if (w) d.appendChild(w); if (t) d.appendChild(t); }
   if (G && G.phase === 'actions') {
     const inner = el.querySelector(':scope>.inner') || el.insertBefore(Object.assign(document.createElement('div'), { className: 'inner' }), el.firstChild);
-    const e = document.createElement('div'); e.className = 'emleft'; e.title = 'Émissaires restants des adversaires';
-    e.innerHTML = G.players.filter(q => q.i !== ME).map(q => `<span class="eo${q.passed ? ' ps' : ''}" title="${esc(q.name)}${q.passed ? ' a passé' : ''}"><img src="${mimg('em1', q.color)}" alt="">${q.em}${q.passed ? ' <small>passé</small>' : ''}</span>`).join('');
+    const e = document.createElement('div'); e.className = 'emleft'; e.title = 'Émissaires restants (vous, puis vos adversaires)';
+    e.innerHTML = [G.players[ME], ...G.players.filter(q => q.i !== ME)].filter(Boolean).map(q => `<span class="eo${q.passed ? ' ps' : ''}${q.i === ME ? ' me' : ''}" title="${esc(q.name)}${q.passed ? ' a passé' : ''}"><img src="${mimg('em1', q.color)}" alt="">${q.em}${q.passed ? ' <small>passé</small>' : ''}</span>`).join('');
     inner.appendChild(e);
   }
 }
@@ -373,7 +376,7 @@ function pickSet() {
 function renderAssets(me) {
   const ps = pickSet();
   const cls = (k, v) => ps.k && (ps.k === k || (k === 'tile' && ps.k === 'turnTile')) && ps.vals.has(v) ? 'pick' : '';
-  const mfig = (m, r) => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" data-maj="${m}" data-mr="${r}" alt=""></figure>`;
+  const mfig = (m, r) => `<figure><img src="img/c/${m}.webp" data-zoom="img/c/${m}.webp" data-maj="${m}" data-mr="${r}" alt="">${MOB() ? majRank(m) : ''}</figure>`;
   $('#majA').innerHTML = `<h4>Majorités</h4><div class="mbox"><h5>Manche 2</h5><div class="agrid g2">${G.maj2.map(m => mfig(m, 2)).join('')}</div></div><div class="mbox"><h5>Manche 3</h5><div class="agrid g2">${G.maj3.map(m => mfig(m, 3)).join('')}${mfig('PERM', 3)}</div></div>`;
   $('#tilesA').innerHTML = `<h4>Tuiles Révolte <small>${G.tiles.length}</small></h4><div class="agrid g3">${G.tiles.map(id => `<img src="img/t/${id}.webp" data-zoom="img/t/${id}.webp" data-tile="${id}" class="${cls('tile', id)}${E.tileAccess(me, id) ? '' : ' off'}" alt="">`).join('')}</div>`;
   const deckPick = ps.k === 'river' && pending.q.o.some(o => o.v[0] === '_');
@@ -641,7 +644,7 @@ io.onCardStart = async (p, id) => {
   if (!pending) setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">joue « ${esc(C[id].name)} »</div>`);
   render();
   const r = stageRect(), img = stage.querySelector('img');
-  img.src = 'img/c/' + cardImgId(id);
+  img.src = 'img/c/' + cardImgId(id); img.dataset.zoom = img.src;
   Object.assign(stage.style, { left: r.x + scrollX + 'px', top: r.y + scrollY + 'px', width: r.w + 'px', display: 'block', visibility: 'visible' });
   stage.querySelector('.bz').className = 'bz';
   const src = (p.i === ME ? $('#hand') : null) || document.querySelector(`#side .pl[data-p="${p.i}"] .av`);
@@ -744,6 +747,7 @@ function flyTo(html, from, to, size) {
   const dx = to[0] - from[0], dy = to[1] - from[1];
   return d.animate([{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.3)', opacity: 1, offset: .2 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.8)`, opacity: .9 }], { duration: 700 * spd(), easing: 'ease-in-out' }).finished.then(() => d.remove());
 }
+function chipAdd(el, d) { const t = [...el.childNodes].reverse().find(n => n.nodeType === 3 && /\d/.test(n.textContent)); if (t) t.textContent = Math.max(0, parseInt(t.textContent, 10) + d); }
 io.onPay = async (p, pl) => {
   if (FAST() || RM()) return;
   const bb = $('#board').getBoundingClientRect(), to = [bb.left + bb.width / 2, bb.top + Math.min(bb.height, innerHeight - bb.top) / 2];
@@ -754,6 +758,7 @@ io.onPay = async (p, pl) => {
   if (!items.length) return;
   const fl = items.map(([k, ic], i) => new Promise(res => setTimeout(() => {
     const el = document.querySelector(`#side .pl[data-p="${p.i}"] [data-r="${k}"]`); if (!el) return res();
+    chipAdd(el, -1); // le compteur baisse au moment où la ressource part
     const b = el.getBoundingClientRect(); flyTo(ic, [b.left + b.width / 2, b.top + b.height / 2], to).then(res);
   }, i * 140 * spd())));
   await Promise.all(fl);
@@ -839,8 +844,8 @@ io.onFx = async (type, p, d, anim) => {
   const o = fxOrigin(anim); anim.i++;
   if (anim.zone === 'maj' && type === 'res' && d.r === 'vp') { // majorités : les PV partent vite, l'un après l'autre (tchak tchak tchak)
     const tgt = document.querySelector(`#side .pl[data-p="${p.i}"] .vpb`) || document.querySelector(`[data-mk="vp:${p.i}"]`);
-    flyIcon(IC.vp, o, tgt, 36, 480);
-    await sleep(170 * spd());
+    flyIcon(IC.vp, o, tgt, 36, 620);
+    await sleep(280 * spd());
     return;
   }
   const halo = document.createElement('div'); halo.className = 'halo'; halo.style.left = o[0] + scrollX + 'px'; halo.style.top = o[1] + scrollY + 'px'; document.body.appendChild(halo); setTimeout(() => halo.remove(), 1200);
@@ -975,9 +980,9 @@ function render() {
 const IC = {
   gold: '<img src="img/i/gold.webp" alt="or" title="Or">', ether: '<img src="img/i/ether.webp" alt="éther" title="Éther">',
   robot: '<img src="img/i/robot.webp" alt="robots" title="Robots">', rev: '<img src="img/i/revolt.webp" alt="révolte" title="Révolte">',
-  vp: '<svg viewBox="0 0 40 40"><path d="M20 1l4 13 13-6-6 12 6 12-13-6-4 13-4-13-13 6 6-12-6-12 13 6z" fill="#e9c15b" stroke="#6b4a10" stroke-width="1.5"/><path d="M20 12l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#7a4a2a"/></svg>',
+  vp: '<img class="ivp" src="img/i/vp.webp" alt="PV" title="Points de victoire">',
   inc: '<svg viewBox="0 0 40 40" title="Revenu"><ellipse cx="22" cy="13" rx="11" ry="4.5" fill="#e9c15b" stroke="#3a2a10" stroke-width="1.6"/><path d="M11 13v9c0 2.5 5 4.5 11 4.5s11-2 11-4.5v-9" fill="#d6a83e" stroke="#3a2a10" stroke-width="1.6"/><path d="M11 17.5c0 2.5 5 4.5 11 4.5s11-2 11-4.5" fill="none" stroke="#3a2a10" stroke-width="1.4"/><path d="M3 30c4-3 9-4 14-2l8 1c2 0 2 3 0 3h-7m-15 4c6-2 12 0 18 0 4 0 9-4 13-8" fill="none" stroke="#e8dcc8" stroke-width="2.4" stroke-linecap="round"/></svg>',
-  card: '<svg viewBox="0 0 30 40"><rect x="3" y="2" width="24" height="34" rx="4" fill="#1b1220" stroke="#d8b25e" stroke-width="2"/><path d="M15 10l4 9-4 9-4-9z" fill="#d8b25e"/></svg>',
+  card: '<img class="icard" src="img/c/back.webp" alt="cartes" title="Cartes">',
   ktr: '<svg viewBox="0 0 34 40"><path d="M4 6l22-3v34H4z" fill="#111" stroke="#e8dcc8" stroke-width="1.6"/><path d="M15 13l3 7-3 9-3-9z" fill="#e8dcc8"/><circle cx="27" cy="31" r="6" fill="#e9c15b" stroke="#3a2a10"/><path d="M24 31l2 2 4-4" stroke="#3a2a10" stroke-width="1.8" fill="none"/></svg>',
 };
 // inventions jouées : seulement le bandeau du pouvoir (haut de la carte ; milieu pour les secrètes)
@@ -1183,6 +1188,13 @@ function majTable(hs, valf) {
   const rk = new Map(E.rank(list).map(x => [x.p, x.rank]));
   return list.map(o => { const rank = rk.get(o.q) || '–'; const pts = rank === 1 ? 3 : rank === 2 ? 1 : 0; return `<tr><td class="rk">${rank}</td><td><span class="fdot" style="background:${o.q.color}"></span>${esc(o.q.name)}${o.q.i === ME ? ' <small>(vous)</small>' : ''}</td><td class="v">${o.v}</td><td class="pt">${pts ? '+' + pts + ' PV' : ''}</td></tr>`; }).join('');
 }
+// classement compact sous une majorité (téléphone) : le premier en haut, nom à sa couleur + valeur
+function majRank(m) {
+  const hs = G.players.filter(q => !q.automa);
+  const val = q => m === 'PERM' ? ({ L: q.tiles.length, R: q.kval.length, X: q.tiles.length + q.kval.length })[E.permSide()] : E.majValue(q, m);
+  const list = hs.map(q => ({ q, v: val(q) })).sort((a, b) => b.v - a.v);
+  return `<div class="mrk">${list.map(o => `<div style="color:${o.q.color}"><span>${esc(o.q.name)}</span><b>${o.v}</b></div>`).join('')}</div>`;
+}
 function majInfo(m, rd, x, big, z) {
   const zi = $('#zinfo'), hs = G.players.filter(q => !q.automa);
   if (m === 'PERM') { // les deux cas possibles selon le camp majoritaire de l'Assemblée en manche III
@@ -1332,7 +1344,7 @@ document.addEventListener('touchstart', ev => {
 document.addEventListener('touchmove', () => clearTimeout(lpT), { passive: true });
 document.addEventListener('touchend', () => clearTimeout(lpT), { passive: true });
 document.addEventListener('click', ev => { if (MOB() && lpDone) { lpDone = false; ev.stopPropagation(); ev.preventDefault(); } }, true);
-document.addEventListener('contextmenu', ev => { if (MOB() && ev.target.closest('#app')) ev.preventDefault(); });
+document.addEventListener('contextmenu', ev => { if (MOB() && !ev.target.closest('input,textarea')) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 document.addEventListener('dragstart', ev => { if (MOB() && ev.target.tagName === 'IMG') ev.preventDefault(); });
 MQ.addEventListener ? MQ.addEventListener('change', mobApply) : MQ.addListener(mobApply);
 mobApply();

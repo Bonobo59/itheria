@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ITHERIA — module de jeu</title>
-<link rel="manifest" href="manifest.webmanifest?v=18">
-<link rel="icon" href="favicon-32.png?v=18">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=18">
+<link rel="manifest" href="manifest.webmanifest?v=20">
+<link rel="icon" href="favicon-32.png?v=20">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=20">
 <meta name="theme-color" content="#1a0f1c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Marcellus+SC&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -195,11 +195,16 @@ main{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);align-item
 .agrid img{width:100%;border-radius:5px;box-shadow:0 2px 5px rgba(0,0,0,.6);cursor:default;display:block}
 .agrid figure{margin:0;font-size:11px;color:var(--mute);text-align:center}
 .mbox{border:1px solid rgba(216,178,94,.35);border-radius:8px;padding:4px 5px 5px;margin-top:5px;background:rgba(0,0,0,.2)}
+.mrk{margin-top:3px;font:600 12px/1.25 'Josefin Sans',sans-serif;text-align:left}
+.mrk div{display:flex;justify-content:space-between;gap:4px;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.mrk span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#me .keepmaj .mrk{display:none}
 .mbox h5{margin:0 0 4px;font:600 11.5px 'Josefin Sans',sans-serif;color:var(--gold);text-align:center;letter-spacing:.04em;text-transform:uppercase}
 .emleft{margin-left:auto;display:flex;gap:10px;align-items:center;flex:none}
 .emleft .eo{display:flex;align-items:center;gap:3px;font:700 15px 'Josefin Sans',sans-serif;color:#f3e7d0;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:2px 8px 2px 4px}
 .emleft .eo img{height:24px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
 .emleft .eo.ps{opacity:.45}
+.emleft .eo.me{border-color:var(--gold);box-shadow:0 0 0 1px rgba(241,212,140,.4)}
 .emleft .eo small{font-weight:400;font-size:11px;opacity:.8}
 .g1{grid-template-columns:1fr}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
 .pick{outline:3px solid var(--gold2);outline-offset:1px;cursor:pointer!important;animation:glow2 1.4s infinite}
@@ -275,6 +280,9 @@ body.mob .emleft{gap:5px}body.mob .emleft .eo{font-size:13px}
 body.mob{touch-action:manipulation}
 body.mob .tbtn{min-height:40px;padding:7px 11px;font-size:14px}
 body.mob .tbtn small{display:none}
+body.mob .tbar{display:flex;flex-wrap:wrap;gap:6px}
+body.mob .tbar .tb-sell,body.mob .tbar .tb-pass{flex:1 1 0;order:1;min-width:0}
+body.mob .tbar .tb-free{flex:1 1 100%;order:2}
 body.mob main{display:flex;flex-direction:column;padding-bottom:calc(var(--ph,90px) + var(--tbh) + 10px)}
 body.mob #side{border-left:0;padding:8px 8px 10px;min-height:0}
 body.mob #left{padding-bottom:0}
@@ -295,7 +303,12 @@ body.mob[data-mt="tiles"] #stripR,body.mob[data-mt="tiles"] #majA{display:none}
 body.mob[data-mt="goals"] #stripR,body.mob[data-mt="goals"] #tilesA{display:none}
 /* Joueurs : les zones puis les plateaux de chacun */
 body.mob[data-mt="players"] #boardWrap,body.mob[data-mt="players"] #me{display:none}
-body.mob[data-mt="players"] #side{order:-1}
+body.mob[data-mt="players"] #side{display:none}
+body.mob[data-mt="players"] .tbrow{grid-template-columns:1fr}
+body.mob #tabs{display:flex;flex-direction:column;gap:10px}
+body.mob #tabs .tb{width:auto;max-width:none;display:block}
+body.mob #left{width:100%;min-width:0}
+body.mob[data-mt="players"] .tbrow>.pboard{display:none}
 body.mob #mtabs{display:flex;position:fixed;left:0;right:0;bottom:0;height:var(--tbh);padding-bottom:env(safe-area-inset-bottom,0px);background:#140a16;border-top:1px solid var(--line);z-index:93}
 #mtabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:var(--mute);font:600 10.5px 'Josefin Sans',sans-serif;position:relative;padding:4px 0}
 #mtabs button img{height:26px;width:auto;max-width:34px;object-fit:contain;border-radius:4px;opacity:.75}
@@ -321,7 +334,8 @@ body.mob #me .keepmaj h4{grid-column:1/-1;margin:0 0 2px}
 body.mob #tilesA .agrid{grid-template-columns:repeat(4,minmax(0,1fr))}
 body.mob #kA .agrid{grid-template-columns:repeat(3,minmax(0,1fr))}
 body.mob .pill.msel{box-shadow:0 0 0 3px #fff,0 0 18px 6px rgba(255,255,255,.8)!important;background:rgba(255,255,255,.25)}
-body.mob #zoom,body.mob #zoom2,body.mob #zinfo{pointer-events:auto}
+body.mob #zoom,body.mob #zoom2{pointer-events:none;-webkit-touch-callout:none}
+body.mob #zinfo{pointer-events:auto}
 body.mob #tip{display:none!important}
 body.mob .modal .in{width:96vw!important;max-width:96vw!important;padding:12px!important}
 body.mob #stage{z-index:91}
@@ -397,7 +411,7 @@ body.mob #board{width:min(calc(100vw - var(--tbw) - var(--pw) - 16px),calc(100dv
 #fx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:72}
 #fx .beam{fill:none;stroke:#ffe9a8;stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 6px #ffcf5a) drop-shadow(0 0 12px #ffb02e)}
 #stage{position:absolute;z-index:71;display:none;pointer-events:none;transform-origin:top left}
-#stage img{width:100%;border-radius:8px;box-shadow:0 0 0 2px var(--gold),0 24px 60px rgba(0,0,0,.85)}
+#stage img{pointer-events:auto;width:100%;border-radius:8px;box-shadow:0 0 0 2px var(--gold),0 24px 60px rgba(0,0,0,.85)}
 #stage .bz{position:absolute;left:4%;right:4%;top:82%;height:15%;border-radius:10px;pointer-events:none}
 #stage .bz.on{pointer-events:auto;cursor:pointer;box-shadow:0 0 0 4px #ffd24a,0 0 24px 8px rgba(255,210,74,.8);animation:glow3 1.2s infinite}
 @keyframes glow3{50%{box-shadow:0 0 0 4px #fff3b0,0 0 10px 3px rgba(255,210,74,.6)}}
@@ -529,7 +543,9 @@ body.mob #board{width:min(calc(100vw - var(--tbw) - var(--pw) - 16px),calc(100dv
 .plh .nm{font:20px 'Marcellus SC',serif;flex:1;line-height:1.1}
 .plh .nm small{display:block;font:13px 'Josefin Sans';color:var(--mute)}
 .vpb{display:flex;align-items:center;gap:3px;font:28px 'Marcellus SC';color:var(--gold2)}
-.vpb svg{width:30px;height:30px}
+.vpb svg,.vpb img{width:30px;height:30px}
+.ivp{filter:drop-shadow(0 0 1px #fff4d6)}
+.chip img.icard{height:30px;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.6)}
 .chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 10px;margin-top:7px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:19px}
 .chip img,.chip svg{height:28px;width:auto}
@@ -568,14 +584,14 @@ body.mob #board{width:min(calc(100vw - var(--tbw) - var(--pw) - 16px),calc(100dv
 </div>
 <img id="zoom" alt=""><img id="zoom2" alt=""><div id="zinfo"></div>
 <div class="tip" id="tip" hidden></div>
-<script src="js/data.js?v=18"></script>
-<script src="js/engine.js?v=18"></script>
-<script src="js/ai.js?v=18"></script>
-<script src="js/ui.js?v=18"></script>
+<script src="js/data.js?v=20"></script>
+<script src="js/engine.js?v=20"></script>
+<script src="js/ai.js?v=20"></script>
+<script src="js/ui.js?v=20"></script>
 <script src="js/firebase-app-compat.js"></script>
 <script src="js/firebase-auth-compat.js"></script>
 <script src="js/firebase-database-compat.js"></script>
-<script src="js/net.js?v=18"></script>
+<script src="js/net.js?v=20"></script>
 <script>try{ if('serviceWorker' in navigator && location.protocol==='https:' && window.self===window.top && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}</script>
 </body>
 </html>
