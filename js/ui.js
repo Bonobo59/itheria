@@ -630,7 +630,6 @@ function fitStage() {
   if (MOB()) { // au téléphone : la carte garde sa taille ; on fait défiler la page pour la voir en entier
     const tb = $('#top').getBoundingClientRect().bottom + 6, r = _gbcr.call(stage), lim = Math.min(innerHeight, $('#prompt').getBoundingClientRect().top) - 6;
     if (stage.offsetTop - scrollY < tb) stage.style.top = (tb + scrollY) + 'px';
-    else if (stage.offsetTop - scrollY + stage.offsetHeight > lim) window.scrollBy({ top: Math.min(stage.offsetTop - scrollY - tb, stage.offsetTop - scrollY + stage.offsetHeight - lim), behavior: 'smooth' });
     return;
   }
   const tb = $('#top').getBoundingClientRect().bottom + 6, maxH = innerHeight - tb - 6;
@@ -643,6 +642,7 @@ io.onCardStart = async (p, id) => {
   if (FAST()) return;
   if (!pending) setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">joue « ${esc(C[id].name)} »</div>`);
   render();
+  if (MOB()) { if (mobTab !== 'board') mobSetTab('board', true); window.scrollTo({ top: 0, behavior: 'auto' }); } // téléphone : le haut du plateau, pour voir tous les bonus de la carte
   const r = stageRect(), img = stage.querySelector('img');
   img.src = 'img/c/' + cardImgId(id); img.dataset.zoom = img.src;
   Object.assign(stage.style, { left: r.x + scrollX + 'px', top: r.y + scrollY + 'px', width: r.w + 'px', display: 'block', visibility: 'visible' });
