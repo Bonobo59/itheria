@@ -222,7 +222,10 @@ function setPrompt(h) {
   }
 }
 new ResizeObserver(() => document.documentElement.style.setProperty('--ph', $('#prompt').offsetHeight + 'px')).observe($('#prompt'));
-function resolve(v) { spySrc = null; const p = pending; pending = null; clearLegal(); setPrompt(`<div class="who" style="color:${p.p.color}">${esc(p.p.name)}</div><div class="t">…</div><div class="ticker" id="tick"></div>`); renderTicker(); p.res(v); render(); }
+function resolve(v) {
+  spySrc = null; const p = pending; pending = null; clearLegal();
+  // téléphone : après avoir pris un contrat, une tuile ou une carte de la rivière, retour au plateau
+  if (MOB() && (mobTab === 'contracts' || mobTab === 'river') && ['contract', 'tile', 'river', 'turn'].includes(p.q.k) && v !== '_refresh') { mobSetTab('board', true); window.scrollTo({ top: 0, behavior: 'auto' }); } setPrompt(`<div class="who" style="color:${p.p.color}">${esc(p.p.name)}</div><div class="t">…</div><div class="ticker" id="tick"></div>`); renderTicker(); p.res(v); render(); }
 
 // ---------- prompt ----------
 const facLogo = f => FACS.includes(f) ? `<img class="flogo" src="img/i/b_${f}.webp" alt="${FAC_NAME[f]}">` : f === 'L' ? facLogo('INV') + facLogo('INS') : f === 'R' ? facLogo('SCI') + facLogo('ORF') : '';
