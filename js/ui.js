@@ -179,6 +179,7 @@ function coachBubble(st, i, n) {
   });
 }
 
+
 // ---------- io pour le moteur ----------
 const localAsk = (p, q) => new Promise(res => { pending = { p, q, res }; render(); showPrompt(); });
 const FAST = () => !!(window.NETG && window.NETG.catchup);
@@ -251,7 +252,7 @@ function showPrompt() {
   }
   if (q.k === 'seat') return showSeat(p, q);
   if (q.k === 'pick' && q.sp && E.spaces()[q.sp]) { // choix sur une case double : un bouton = l'icône recadrée du plateau
-    const sp = E.spaces()[q.sp], [x, y, w, hh] = sp.bb, img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + (MOB() ? '_m' : '') + '.webp';
+    const sp = E.spaces()[q.sp], [x, y, w, hh] = sp.bb, img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 || G.revolted ? '_r3' : '') + (MOB() ? '_m' : '') + '.webp';
     const W = 74, sz = hh * 0.9, cxs = q.n === 2 ? [0.55, 0.86] : q.o.map((o, i) => 0.45 + (i + 0.5) * 0.5 / q.o.length);
     const crop = i => boardCrop(img, x + w * cxs[i], y + hh / 2, sz, W);
     setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">${esc(q.t)}</div><div class="opts">${q.o.map((o, i) => `<button class="opt cropb" data-i="${i}" title="${esc(o.l)}"><span class="crp" style="${crop(i)}"></span><small>${esc(o.l)}</small></button>`).join('')}</div>`);
@@ -500,7 +501,7 @@ const mimg = (k, c) => `img/m/${k}_${c.slice(1)}.webp`;
 function renderBoard() {
   if (!G) return;
   const b = $('#board');
-  const img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + (MOB() ? '_m' : '') + '.webp';
+  const img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 || G.revolted ? '_r3' : '') + (MOB() ? '_m' : '') + '.webp';
   b.style.backgroundImage = `url(${img})`;
   const sps = E.spaces();
   let h = zoneHL ? `<svg class="zhl" viewBox="0 0 1200 1200">${zoneHL}</svg>` : ''; // zone décomptée : sous les pions
@@ -690,13 +691,73 @@ function boardCrop(img, cx, cy, sz, W) { const k = W / sz; return `width:${W}px;
 // bonus d'une piste d'influence : la case du bonus, recadrée du plateau, s'affiche dans le bandeau
 io.onTrackBonus = async (p, f, pos, label) => {
   if (FAST()) return;
-  const img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 ? '_r3' : '') + (MOB() ? '_m' : '') + '.webp';
+  const img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + (G.round >= 3 || G.revolted ? '_r3' : '') + (MOB() ? '_m' : '') + '.webp';
   const [x, y] = polar(BOARD.infX[f][pos], 1062);
   setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="tbon"><span class="crp" style="${boardCrop(img, x, y, 140, 78)}"></span><div>${facLogo(f)}<b>Bonus de la piste ${esc(FAC_NAME[f])}</b> (case ${pos})<br>${esc(label)}</div></div>`);
   const b = $('#board').getBoundingClientRect();
   if (b.width && !RM()) { const hx = b.left + (x - OFF()[0]) / S * b.width, hy = b.top + (y - OFF()[1]) / S * b.height; const d = document.createElement('div'); d.className = 'halo'; Object.assign(d.style, { left: hx + scrollX + 'px', top: hy + scrollY + 'px' }); document.body.appendChild(d); setTimeout(() => d.remove(), 900); }
   await sleep((p.i === ME ? 1300 : 900) * spd());
 };
+// ---------- Révolte (fin de manche II) : flammes, les sièges brûlent, puis le nouveau plateau apparaît en fondu ----------
+let rvFx = null;
+io.onRevolt = async () => {
+  if (FAST()) return;
+  if (MOB()) { if (mobTab !== 'board') mobSetTab('board', true); window.scrollTo({ top: 0, behavior: 'auto' }); }
+  const b = $('#board'); if (!b) return;
+  const wrap = document.createElement('div'); wrap.className = 'rvfx';
+  const cv = document.createElement('canvas'), title = document.createElement('div'); title.className = 'rvt'; title.textContent = 'Révolte !';
+  wrap.append(cv, title); b.appendChild(wrap);
+  const R = b.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(R.width * dpr), H = Math.round(R.height * dpr);
+  cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
+  // particules de flammes qui montent du bas et des sièges
+  const seats = [...b.querySelectorAll('.seatm')].map(s => { const r = s.getBoundingClientRect(); return [(r.left + r.width / 2 - R.left) * dpr, (r.top + r.height / 2 - R.top) * dpr]; });
+  const parts = [];
+  const spawn = (x, y, big) => parts.push({ x, y, vx: (Math.random() - .5) * 0.6 * dpr, vy: -(1.2 + Math.random() * 2.2) * dpr, life: 0, max: 40 + Math.random() * 40, r: (big ? 14 : 8) * (0.6 + Math.random()) * dpr * (W / 900 / dpr + .4) });
+  let t0 = performance.now(), intensity = 1, stop = false;
+  rvFx = { stop: () => { stop = true; }, setI: v => { intensity = v; }, wrap };
+  const frame = now => {
+    if (stop) return;
+    const el = now - t0;
+    const cap = MOB() ? 160 : 340, n = parts.length > cap ? 0 : Math.round((el < 600 ? el / 600 : 1) * (MOB() ? 13 : 26) * intensity); // limite pour rester fluide
+    for (let i = 0; i < n; i++) {
+      if (seats.length && Math.random() < .45) { const s = seats[(Math.random() * seats.length) | 0]; spawn(s[0] + (Math.random() - .5) * 20 * dpr, s[1], false); }
+      else { const x = W * (.06 + Math.random() * .88), half = Math.sqrt(Math.max(0, (W / 2) ** 2 - (x - W / 2) ** 2)), y = H / 2 + half * (1 - Math.pow(Math.random(), 1.8) * 1.9); spawn(x, y, true); } // surtout depuis le bas du plateau
+    }
+    ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = `rgba(120,20,10,${0.28 * Math.min(1, el / 500) * intensity})`; ctx.beginPath(); ctx.arc(W / 2, H / 2, W / 2, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.life++; p.x += p.vx + Math.sin((p.life + i) * .15) * .4 * dpr; p.y += p.vy; p.vy *= .995;
+      const k = p.life / p.max; if (k >= 1) { parts.splice(i, 1); continue; }
+      const rad = p.r * 1.7 * (1 - k * .55), g = ctx.createRadialGradient(0, 0, 0, 0, 0, rad);
+      g.addColorStop(0, `rgba(255,${(235 - k * 150) | 0},${(140 - k * 130) | 0},${.5 * (1 - k)})`); g.addColorStop(.45, `rgba(255,${(110 - k * 70) | 0},15,${.28 * (1 - k)})`); g.addColorStop(1, 'rgba(110,15,0,0)');
+      ctx.save(); ctx.translate(p.x, p.y); ctx.scale(.62, 1.75); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill(); ctx.restore(); // langue de flamme étirée vers le haut
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  title.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.08)', offset: .35 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .8 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.15)' }], { duration: 3200 * spd(), fill: 'forwards' });
+  await sleep(700 * spd());
+  // les sièges brûlent un à un
+  const ss = [...b.querySelectorAll('.seatm')].sort(() => Math.random() - .5);
+  await Promise.all(ss.map((s, i) => new Promise(res => setTimeout(() => s.animate([{ filter: 'none', opacity: 1, transform: s.style.transform || 'none' }, { filter: 'brightness(2.2) sepia(1) saturate(4) hue-rotate(-20deg)', opacity: 1, offset: .4 }, { filter: 'brightness(.3)', opacity: 0, transform: (s.style.transform || '') + ' translateY(-30%) scale(.6)' }], { duration: 650 * spd(), fill: 'forwards' }).finished.then(res), i * Math.min(60, 1600 / Math.max(1, ss.length)) * spd()))));
+  await sleep(600 * spd());
+};
+io.onRevoltEnd = async () => {
+  if (!rvFx) { render(); return; }
+  const b = $('#board'), fx = rvFx; rvFx = null;
+  const img = 'img/b/board' + (G.bk === '4' ? '4' : '3') + '_r3' + (MOB() ? '_m' : '') + '.webp';
+  const nb = document.createElement('img'); nb.className = 'rvnew'; nb.src = img; nb.alt = '';
+  await new Promise(r => { if (nb.complete) r(); else { nb.onload = r; nb.onerror = r; setTimeout(r, 2500); } });
+  b.insertBefore(nb, b.firstChild); // sous les pions, au-dessus de l'ancien plateau
+  const steps = 30, dur = 2200 * spd();
+  nb.animate([{ opacity: 0, filter: 'brightness(1.6) sepia(.6)' }, { opacity: 1, filter: 'none' }], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
+  for (let i = 0; i <= steps; i++) { fx.setI(1 - i / steps); await sleep(dur / steps); } // les flammes s'éteignent pendant le fondu
+  fx.stop();
+  await fx.wrap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 }).finished; fx.wrap.remove();
+  render(); nb.remove();
+};
+
 // validation d'un contrat / tuile Révolte : chacun a sa propre image volante (deux animations imbriquées ne se gênent plus)
 const mkFly = () => { const el = document.createElement('img'); el.className = 'flycard'; el.alt = ''; el.style.display = 'none'; document.body.appendChild(el); return el; };
 function kvSrc(p, slot) {

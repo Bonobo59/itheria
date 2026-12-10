@@ -1069,8 +1069,12 @@ class Engine {
   async phaseRevolte() {
     const G = this.G;
     this.log('Révolte ! Tous les sièges sont retirés, la cité change de visage.');
+    const vis = !this.sim && this.io && this.io.onRevolt;
+    if (vis) await this.io.onRevolt(); // flammes : les sièges disparaissent
     G.asm = { L: BOARD.seats.III.L.map(s => ({ c: 'L', o: null, x: s[0], y: s[1], a: s[3] || 0 })), R: BOARD.seats.III.R.map(s => ({ c: 'R', o: null, x: s[0], y: s[1], a: s[3] || 0 })) };
     G.tiles = G.tiles3.slice();
+    G.revolted = true; // le plateau de révolte s'affiche dès maintenant
+    if (vis && this.io.onRevoltEnd) await this.io.onRevoltEnd(); // fondu vers le nouveau plateau
   }
 
   async run() {

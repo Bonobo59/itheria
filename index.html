@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ITHERIA — module de jeu</title>
-<link rel="manifest" href="manifest.webmanifest?v=25">
-<link rel="icon" href="favicon-32.png?v=25">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=25">
+<link rel="manifest" href="manifest.webmanifest?v=26">
+<link rel="icon" href="favicon-32.png?v=26">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=26">
 <meta name="theme-color" content="#1a0f1c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Marcellus+SC&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -75,6 +75,10 @@ h1,h2,h3,.sc{font-family:'Marcellus SC',Georgia,serif;font-weight:400;letter-spa
 .mrow .big.alt{background:#2a1a30;color:var(--gold2);border:1px solid var(--gold)}
 a.pdfb{display:inline-block;color:var(--gold2);border:1px solid var(--gold);border-radius:10px;padding:8px 14px;text-decoration:none;font-weight:700}
 a.pdfb:hover{background:rgba(216,178,94,.15)}
+.rvfx{position:absolute;inset:0;z-index:60;pointer-events:none;border-radius:50%;overflow:hidden}
+.rvfx canvas{position:absolute;inset:0;width:100%;height:100%}
+#board>.rvnew{position:absolute;inset:0;width:100%;height:100%;opacity:0;border-radius:50%;pointer-events:none}
+.rvfx .rvt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:clamp(28px,9cqw,90px) 'Marcellus SC',serif;color:#ffe2a0;text-shadow:0 0 18px #ff5a1a,0 0 40px #c01d0a,0 4px 10px #000;white-space:nowrap;opacity:0}
 .htile small{color:var(--mute);font-weight:400;margin-top:-6px}
 .htile:hover:not(:disabled){transform:translateY(-2px);border-color:var(--gold)}
 .htile:disabled{opacity:.55;cursor:default}
@@ -597,14 +601,14 @@ body.mob #board{width:min(calc(100vw - var(--tbw) - var(--pw) - 16px),calc(100dv
 </div>
 <img id="zoom" alt=""><img id="zoom2" alt=""><div id="zinfo"></div>
 <div class="tip" id="tip" hidden></div>
-<script src="js/data.js?v=25"></script>
-<script src="js/engine.js?v=25"></script>
-<script src="js/ai.js?v=25"></script>
-<script src="js/ui.js?v=25"></script>
+<script src="js/data.js?v=26"></script>
+<script src="js/engine.js?v=26"></script>
+<script src="js/ai.js?v=26"></script>
+<script src="js/ui.js?v=26"></script>
 <script src="js/firebase-app-compat.js"></script>
 <script src="js/firebase-auth-compat.js"></script>
 <script src="js/firebase-database-compat.js"></script>
-<script src="js/net.js?v=25"></script>
+<script src="js/net.js?v=26"></script>
 <script>try{ if('serviceWorker' in navigator && location.protocol==='https:' && window.self===window.top && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}</script>
 </body>
 </html>
