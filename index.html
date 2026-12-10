@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ITHERIA — module de jeu</title>
-<link rel="manifest" href="manifest.webmanifest?v=27">
-<link rel="icon" href="favicon-32.png?v=27">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=27">
+<link rel="manifest" href="manifest.webmanifest?v=28">
+<link rel="icon" href="favicon-32.png?v=28">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=28">
 <meta name="theme-color" content="#1a0f1c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Marcellus+SC&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -52,7 +52,7 @@ h1,h2,h3,.sc{font-family:'Marcellus SC',Georgia,serif;font-weight:400;letter-spa
 .mcard .big{margin-top:16px}
 .mcard .big.go{font-size:19px;padding:15px}
 .htiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.htile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;font:600 15px 'Josefin Sans',sans-serif;color:var(--ink,#f0e6d8);background:rgba(42,25,48,.92);border:1px solid var(--line);border-radius:14px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4);transition:transform .15s,border-color .15s}
+.htile{text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;font:600 15px 'Josefin Sans',sans-serif;color:var(--ink,#f0e6d8);background:rgba(42,25,48,.92);border:1px solid var(--line);border-radius:14px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4);transition:transform .15s,border-color .15s}
 .htile img{height:62px;max-width:90%;object-fit:contain;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.6)}
 .cblk{position:fixed;inset:0;z-index:300}
 .cblk.dim{background:rgba(10,4,12,.6)}
@@ -120,7 +120,7 @@ input[type=text]{background:#1b1020;border:1px solid var(--line);color:var(--ink
         </div>
         <div class="htiles">
           <button class="htile" id="mCards"><img src="img/c/back.webp" alt="">Voir les cartes</button>
-          <button class="htile" id="mAid"><img src="img/b/aid1.webp" alt="">Aide de jeu</button>
+          <a class="htile" id="mRegles" href="docs/ITHERIA_regles.pdf" target="_blank" rel="noopener"><img src="img/b/rules_cover.webp" alt="">Règles du jeu<small>PDF</small></a>
           <button class="htile" id="mRules"><img src="img/c/law_INV13.webp" alt="">Les lois</button>
           <button class="htile" id="mTuto"><img src="img/b/playerboard.webp" alt="">Tutoriel<small>apprendre en jouant</small></button>
         </div>
@@ -601,14 +601,14 @@ body.mob #board{width:min(calc(100vw - var(--tbw) - var(--pw) - 16px),calc(100dv
 </div>
 <img id="zoom" alt=""><img id="zoom2" alt=""><div id="zinfo"></div>
 <div class="tip" id="tip" hidden></div>
-<script src="js/data.js?v=27"></script>
-<script src="js/engine.js?v=27"></script>
-<script src="js/ai.js?v=27"></script>
-<script src="js/ui.js?v=27"></script>
+<script src="js/data.js?v=28"></script>
+<script src="js/engine.js?v=28"></script>
+<script src="js/ai.js?v=28"></script>
+<script src="js/ui.js?v=28"></script>
 <script src="js/firebase-app-compat.js"></script>
 <script src="js/firebase-auth-compat.js"></script>
 <script src="js/firebase-database-compat.js"></script>
-<script src="js/net.js?v=27"></script>
+<script src="js/net.js?v=28"></script>
 <script>try{ if('serviceWorker' in navigator && location.protocol==='https:' && window.self===window.top && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}</script>
 </body>
 </html>
