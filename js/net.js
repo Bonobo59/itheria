@@ -229,7 +229,9 @@ async function openGame2(gid) {
   const mv = (await NET.db.get(GP(gid) + '/mv')) || {};
   const moves = [], by = []; Object.keys(mv).sort().forEach(k => { moves[+k] = JSON.parse(mv[k].v); by[+k] = mv[k].by; });
   const players = m.seats.map((s, i) => ({ name: m.names[i] || 'Joueur', color: PCOLORS[i].c, ai: s === 'ai' }));
-  const N = window.NETG = { gid, meta: m, me: myPid(), mySeat: seatOf(m), moves, by, mi: 0, catchup: moves.length > 0, unsub: [], waiters: {}, rev0: m.rev || 0 };
+  // tour par tour : les coups déjà vus passent en accéléré, ceux manqués depuis la dernière visite sont rejoués avec leurs animations
+  let seen = getSeen(gid); seen = seen == null ? moves.length : Math.min(seen, moves.length);
+  const N = window.NETG = { gid, meta: m, me: myPid(), mySeat: seatOf(m), moves, by, mi: 0, catchup: seen > 0, seen, replayEnd: moves.length, unsub: [], waiters: {}, rev0: m.rev || 0 };
   const E = ITH.startNet(players, m.seed, N.mySeat, m.levels);
   N.E = E;
   N.unsub.push(NET.db.on(GP(gid) + '/mv', v => netMoves(N, v || {})));
@@ -280,8 +282,14 @@ window.netAsk = function (p, q, localAsk) {
   const N = window.NETG; if (!N) return localAsk(p, q);
   const idx = N.mi++;
   if (N.E && N.E.undoSnap && N.E.undoSnap.netIdx == null) N.E.undoSnap.netIdx = idx; // premier coup du tour en cours
-  if (N.moves[idx] !== undefined) { if (N.catchup && N.moves[idx + 1] === undefined) N.catchup = false; return Promise.resolve(N.moves[idx]); }
+  if (N.moves[idx] !== undefined) {
+    if (N.catchup && (idx + 1 >= N.seen || N.moves[idx + 1] === undefined)) { N.catchup = false; ITH.render(); }
+    if (!N.catchup && idx >= N.seen && idx < N.replayEnd) return replayStep(N, p, idx); // coup manqué : on le rejoue en le montrant
+    if (!N.catchup) setSeen(N, idx + 1);
+    return Promise.resolve(N.moves[idx]);
+  }
   if (N.catchup) { N.catchup = false; ITH.render(); }
+  setSeen(N, idx);
   const seat = p.i, owner = seat < N.meta.seats.length ? N.meta.seats[seat] : 'ai';
   if (N.meta.turn !== seat && N.meta.status === 'play') { N.meta.turn = seat; NET.db.update(GP(N.gid) + '/meta', { turn: seat < N.meta.seats.length ? seat : -1, upd: Date.now() }); }
   const wait = new Promise(res => { N.waiters[idx] = res; });
@@ -302,6 +310,20 @@ window.netAsk = function (p, q, localAsk) {
   }
   return wait;
 };
+// mémoire locale du dernier coup vu pour chaque partie
+function getSeen(gid) { try { const v = store().getItem('it_seen_' + gid); return v == null ? null : +v; } catch (e) { return null; } }
+function setSeen(N, i) { if (i <= (N.lastSeenW || 0)) return; N.lastSeenW = i; try { store().setItem('it_seen_' + N.gid, String(i)); } catch (e) { } }
+// rejouer un coup manqué : bandeau « Coups manqués » + bouton pour passer le rattrapage
+async function replayStep(N, p, idx) {
+  const total = N.replayEnd - N.seen, k = idx - N.seen + 1;
+  ITH.setPrompt(`<div class="who" style="color:${p.color}">${esc(p.name)}</div><div class="t">Coups manqués : ${k} / ${total}</div><button class="opt none" id="rpSkip">Passer le rattrapage</button>`);
+  const b = document.getElementById('rpSkip'); if (b) b.onclick = () => { N.catchup = true; N.seen = N.replayEnd; };
+  ITH.render();
+  await new Promise(r => setTimeout(r, Math.min(450, ITH.SPEED * .4)));
+  setSeen(N, idx + 1);
+  if (idx + 1 >= N.replayEnd) { N.catchup = false; ITH.render(); }
+  return N.moves[idx];
+}
 function netQuit() {
   const N = window.NETG; if (!N) return;
   N.unsub.forEach(f => f()); window.NETG = null; ITH.abortPending();
