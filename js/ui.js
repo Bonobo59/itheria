@@ -721,7 +721,7 @@ io.onRevolt = async () => {
     const cap = MOB() ? 160 : 340, n = parts.length > cap ? 0 : Math.round((el < 600 ? el / 600 : 1) * (MOB() ? 13 : 26) * intensity); // limite pour rester fluide
     for (let i = 0; i < n; i++) {
       if (seats.length && Math.random() < .45) { const s = seats[(Math.random() * seats.length) | 0]; spawn(s[0] + (Math.random() - .5) * 20 * dpr, s[1], false); }
-      else { const x = W * (.06 + Math.random() * .88), half = Math.sqrt(Math.max(0, (W / 2) ** 2 - (x - W / 2) ** 2)), y = H / 2 + half * (1 - Math.pow(Math.random(), 1.8) * 1.9); spawn(x, y, true); } // surtout depuis le bas du plateau
+      else { const x = W * (.06 + Math.random() * .88), half = Math.sqrt(Math.max(0, (W / 2) ** 2 - (x - W / 2) ** 2)), yb = H / 2 + half, yt = Math.max(H / 3, H / 2 - half); spawn(x, yb - Math.pow(Math.random(), 1.6) * (yb - yt), true); } // seulement les deux tiers du bas
     }
     ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = `rgba(120,20,10,${0.28 * Math.min(1, el / 500) * intensity})`; ctx.beginPath(); ctx.arc(W / 2, H / 2, W / 2, 0, Math.PI * 2); ctx.fill();
@@ -733,6 +733,11 @@ io.onRevolt = async () => {
       g.addColorStop(0, `rgba(255,${(235 - k * 150) | 0},${(140 - k * 130) | 0},${.5 * (1 - k)})`); g.addColorStop(.45, `rgba(255,${(110 - k * 70) | 0},15,${.28 * (1 - k)})`); g.addColorStop(1, 'rgba(110,15,0,0)');
       ctx.save(); ctx.translate(p.x, p.y); ctx.scale(.62, 1.75); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill(); ctx.restore(); // langue de flamme étirée vers le haut
     }
+    // le tiers du haut ne brûle pas : on efface ce qui y monte, avec un bord adouci
+    ctx.globalCompositeOperation = 'destination-out';
+    const fg = ctx.createLinearGradient(0, H * .24, 0, H * .38); fg.addColorStop(0, 'rgba(0,0,0,1)'); fg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = fg; ctx.fillRect(0, 0, W, H * .38);
+    ctx.globalCompositeOperation = 'source-over';
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
