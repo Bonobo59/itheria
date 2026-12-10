@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ITHERIA — module de jeu</title>
-<link rel="manifest" href="manifest.webmanifest?v=23">
-<link rel="icon" href="favicon-32.png?v=23">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=23">
+<link rel="manifest" href="manifest.webmanifest?v=24">
+<link rel="icon" href="favicon-32.png?v=24">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=24">
 <meta name="theme-color" content="#1a0f1c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Marcellus+SC&family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -70,6 +70,11 @@ h1,h2,h3,.sc{font-family:'Marcellus SC',Georgia,serif;font-weight:400;letter-spa
 #mResume .rs div{flex:1 1 160px;font-size:14px}#mResume .rs small{color:var(--mute)}
 #mResume .rs button.go2{background:linear-gradient(180deg,#5fc98a,#2f8f57);color:#fff;border:0;border-radius:10px;padding:9px 16px;font:700 15px 'Josefin Sans',sans-serif;cursor:pointer}
 #mResume .rs button.del{background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;font-size:13px}
+.mrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mrow>.big{flex:1 1 200px;width:auto;margin:0;text-align:center;box-sizing:border-box}
+.mrow .big.alt{background:#2a1a30;color:var(--gold2);border:1px solid var(--gold)}
+a.pdfb{display:inline-block;color:var(--gold2);border:1px solid var(--gold);border-radius:10px;padding:8px 14px;text-decoration:none;font-weight:700}
+a.pdfb:hover{background:rgba(216,178,94,.15)}
 .htile small{color:var(--mute);font-weight:400;margin-top:-6px}
 .htile:hover:not(:disabled){transform:translateY(-2px);border-color:var(--gold)}
 .htile:disabled{opacity:.55;cursor:default}
@@ -592,14 +597,14 @@ body.mob #board{width:min(calc(100vw - var(--tbw) - var(--pw) - 16px),calc(100dv
 </div>
 <img id="zoom" alt=""><img id="zoom2" alt=""><div id="zinfo"></div>
 <div class="tip" id="tip" hidden></div>
-<script src="js/data.js?v=23"></script>
-<script src="js/engine.js?v=23"></script>
-<script src="js/ai.js?v=23"></script>
-<script src="js/ui.js?v=23"></script>
+<script src="js/data.js?v=24"></script>
+<script src="js/engine.js?v=24"></script>
+<script src="js/ai.js?v=24"></script>
+<script src="js/ui.js?v=24"></script>
 <script src="js/firebase-app-compat.js"></script>
 <script src="js/firebase-auth-compat.js"></script>
 <script src="js/firebase-database-compat.js"></script>
-<script src="js/net.js?v=23"></script>
+<script src="js/net.js?v=24"></script>
 <script>try{ if('serviceWorker' in navigator && location.protocol==='https:' && window.self===window.top && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}</script>
 </body>
 </html>
